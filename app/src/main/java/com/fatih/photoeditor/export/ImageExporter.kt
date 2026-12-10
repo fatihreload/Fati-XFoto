@@ -1,0 +1,274 @@
+package com.fatih.photoeditor.export
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import androidx.annotation.RequiresApi
+import com.fatih.photoeditor.domain.export.ExportFileName
+import com.fatih.photoeditor.domain.export.ExportFormat
+import com.fatih.photoeditor.domain.export.ExportSettings
+import com.fatih.photoeditor.domain.export.MemoryPlanner
+import com.fatih.photoeditor.domain.geometry.RenderGeometry
+import com.fatih.photoeditor.domain.geometry.RenderPlan
+import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.engine.AdjustmentRenderer
+import com.fatih.photoeditor.engine.DeviceMemory
+import com.fatih.photoeditor.engine.GeometryRenderer
+import com.fatih.photoeditor.engine.PhotoDecoder
+import com.fatih.photoeditor.engine.SourceInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class ExportStep { DECODING, RENDERING, ADJUSTING, SAVING }
+
+/** Size the export will have; [reducedForMemory] means the device cannot do full size. */
+data class ExportSize(val width: Int, val height: Int, val reducedForMemory: Boolean)
+
+data class ExportResult(
+    val uri: Uri,
+    val fileName: String,
+    val folder: String,
+    val width: Int,
+    val height: Int,
+    val reducedForMemory: Boolean,
+)
+
+class ExportOutOfMemoryException(cause: Throwable) : IOException("Not enough memory", cause)
+
+/**
+ * Renders the edit from the original file at full resolution and saves it as a
+ * new picture. The original is only ever read.
+ */
+class ImageExporter(
+    private val context: Context,
+    private val decoder: PhotoDecoder,
+    private val memory: DeviceMemory,
+) {
+
+    fun plannedSize(info: SourceInfo, state: EditState): ExportSize {
+        val plan = storedPlan(info, state)
+        val sample = sampleFor(info, state, plan)
+        return ExportSize(
+            width = (plan.outputWidth / sample).coerceAtLeast(1),
+            height = (plan.outputHeight / sample).coerceAtLeast(1),
+            reducedForMemory = sample > 1,
+        )
+    }
+
+    suspend fun export(
+        uri: Uri,
+        info: SourceInfo,
+        state: EditState,
+        settings: ExportSettings,
+        onStep: (ExportStep) -> Unit,
+    ): ExportResult = withContext(Dispatchers.IO) {
+        var sample = sampleFor(info, state, storedPlan(info, state))
+        var retries = 0
+        var result: ExportResult? = null
+        while (result == null) {
+            try {
+                onStep(ExportStep.DECODING)
+                val output = renderOutput(uri, info, state, settings, sample, onStep)
+                try {
+                    ensureActive()
+                    onStep(ExportStep.SAVING)
+                    result = save(output, info.displayName, settings, reduced = sample > 1)
+                } finally {
+                    output.recycle()
+                }
+            } catch (error: OutOfMemoryError) {
+                // The estimate was too hopeful: try again at half the resolution.
+                if (++retries > MAX_MEMORY_RETRIES) throw ExportOutOfMemoryException(error)
+                sample *= 2
+            }
+        }
+        result
+    }
+
+    /** Geometry against the stored pixels: camera rotation first, then the user's. */
+    private fun storedPlan(info: SourceInfo, state: EditState): RenderPlan =
+        RenderGeometry.plan(
+            info.rawWidth,
+            info.rawHeight,
+            EditState(info.exifOrientation.then(state.orientation), state.crop),
+        )
+
+    private fun sampleFor(info: SourceInfo, state: EditState, plan: RenderPlan): Int {
+        val needsCopy = !info.exifOrientation.then(state.orientation).isIdentity ||
+            !state.adjustments.isNone
+        return MemoryPlanner.exportSampleSize(
+            width = plan.sourceRect.width,
+            height = plan.sourceRect.height,
+            bitmapCopies = if (needsCopy) 2 else 1,
+            budgetBytes = memory.exportBudgetBytes(),
+        )
+    }
+
+    private suspend fun renderOutput(
+        uri: Uri,
+        info: SourceInfo,
+        state: EditState,
+        settings: ExportSettings,
+        sample: Int,
+        onStep: (ExportStep) -> Unit,
+    ): Bitmap {
+        val orientation = info.exifOrientation.then(state.orientation)
+        val plan = storedPlan(info, state)
+        val region = if (state.crop.isFull) {
+            null
+        } else {
+            decoder.decodeRegion(uri, info, plan.sourceRect, sample)
+        }
+        val decoded = region ?: decoder.decodeFull(uri, sample)
+        // A region is already cropped; a full decode still needs the crop.
+        val remaining = if (region != null) {
+            EditState(orientation)
+        } else {
+            EditState(orientation, state.crop)
+        }
+
+        onStep(ExportStep.RENDERING)
+        // JPEG has no transparency: put transparent areas on white, not black.
+        val flatten = settings.format == ExportFormat.JPEG && decoded.hasAlpha()
+        val geometric = if (remaining.isOriginal && !flatten) {
+            decoded
+        } else {
+            try {
+                GeometryRenderer.render(decoded, remaining, if (flatten) Color.WHITE else null)
+            } finally {
+                decoded.recycle()
+            }
+        }
+        if (state.adjustments.isNone) return geometric
+
+        // Adjustments act on each pixel alone, so they are applied after turning and
+        // cropping (fewer pixels) with an identical result, and in place when possible.
+        onStep(ExportStep.ADJUSTING)
+        val target = if (geometric.isMutable) {
+            geometric
+        } else {
+            val copy = geometric.copy(Bitmap.Config.ARGB_8888, true)
+                ?: throw OutOfMemoryError("Cannot copy the bitmap")
+            geometric.recycle()
+            copy
+        }
+        AdjustmentRenderer.applyInPlace(target, state.adjustments)
+        return target
+    }
+
+    private fun save(
+        bitmap: Bitmap,
+        originalName: String,
+        settings: ExportSettings,
+        reduced: Boolean,
+    ): ExportResult {
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val fileName = ExportFileName.create(originalName, timestamp, settings.format)
+        val (uri, savedName) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            saveToMediaStore(bitmap, fileName, settings)
+        } else {
+            saveToPicturesFolder(bitmap, fileName, settings)
+        }
+        return ExportResult(uri, savedName, FOLDER, bitmap.width, bitmap.height, reduced)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveToMediaStore(
+        bitmap: Bitmap,
+        fileName: String,
+        settings: ExportSettings,
+    ): Pair<Uri, String> {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, settings.format.mimeType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, FOLDER)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val target = resolver.insert(collection, values)
+            ?: throw IOException("MediaStore refused the new file")
+        var published = false
+        try {
+            val stream = resolver.openOutputStream(target)
+                ?: throw IOException("Cannot write the new file")
+            stream.use { compress(bitmap, settings, it) }
+            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            resolver.update(target, done, null, null)
+            published = true
+        } finally {
+            // Never leave a half-written picture behind.
+            if (!published) resolver.delete(target, null, null)
+        }
+        return target to fileName
+    }
+
+    /** Android 8 and 9, which need the storage permission. */
+    @Suppress("DEPRECATION")
+    private fun saveToPicturesFolder(
+        bitmap: Bitmap,
+        fileName: String,
+        settings: ExportSettings,
+    ): Pair<Uri, String> {
+        val directory = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+            ALBUM,
+        )
+        if (!directory.isDirectory && !directory.mkdirs()) {
+            throw IOException("Cannot create ${directory.path}")
+        }
+        var file = File(directory, fileName)
+        var copy = 1
+        while (file.exists()) {
+            file = File(
+                directory,
+                "${fileName.substringBeforeLast('.')}_${copy++}.${settings.format.extension}",
+            )
+        }
+        var published = false
+        try {
+            FileOutputStream(file).use { compress(bitmap, settings, it) }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DATA, file.absolutePath)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+                put(MediaStore.MediaColumns.MIME_TYPE, settings.format.mimeType)
+            }
+            val uri = context.contentResolver
+                .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IOException("MediaStore refused the new file")
+            published = true
+            return uri to file.name
+        } finally {
+            if (!published) file.delete()
+        }
+    }
+
+    private fun compress(bitmap: Bitmap, settings: ExportSettings, stream: OutputStream) {
+        val format = when (settings.format) {
+            ExportFormat.JPEG -> Bitmap.CompressFormat.JPEG
+            ExportFormat.PNG -> Bitmap.CompressFormat.PNG
+        }
+        if (!bitmap.compress(format, settings.quality, stream)) {
+            throw IOException("Could not encode the image")
+        }
+    }
+
+    private companion object {
+        const val ALBUM = "ProfessionalPhotoEditor"
+        const val FOLDER = "Pictures/ProfessionalPhotoEditor"
+        const val MAX_MEMORY_RETRIES = 2
+    }
+}

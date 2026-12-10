@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Professional Photo Editor</string>
+
+    <string name="home_title_line_1">Professional</string>
+    <string name="home_title_line_2">Photo Editor</string>
+    <string name="home_tagline">Edit non-destruktif. Foto asli tetap aman.</string>
+    <string name="home_open_photo">Buka foto</string>
+    <string name="home_open_photo_hint">Pilih lewat Android Photo Picker</string>
+    <string name="home_browse_gallery">Jelajahi galeri</string>
+    <string name="home_browse_gallery_hint">Foto terbaru dan album</string>
+    <string name="home_recent">Lanjutkan mengedit</string>
+    <string name="home_recent_empty">Foto yang sedang Anda edit akan muncul di sini.</string>
+    <string name="home_remove_recent">Hapus %1$s dari daftar</string>
+
+    <string name="gallery_title">Galeri</string>
+    <string name="gallery_tab_recent">Terbaru</string>
+    <string name="gallery_tab_albums">Album</string>
+    <string name="gallery_unnamed_album">Lainnya</string>
+    <string name="gallery_empty">Belum ada foto JPEG, PNG, atau WebP.</string>
+    <string name="gallery_error">Galeri tidak dapat dibaca.</string>
+    <string name="gallery_retry">Coba lagi</string>
+    <string name="gallery_permission_title">Izinkan akses foto</string>
+    <string name="gallery_permission_body">Izin ini hanya dipakai untuk menampilkan foto dan album. Anda juga bisa memilih satu foto tanpa memberi izin.</string>
+    <string name="gallery_permission_allow">Izinkan akses</string>
+    <string name="gallery_permission_settings">Buka pengaturan</string>
+    <string name="gallery_use_picker">Pakai Photo Picker</string>
+    <string name="gallery_partial">Hanya foto yang Anda pilih yang ditampilkan.</string>
+    <string name="gallery_partial_manage">Kelola</string>
+    <string name="gallery_preview_edit">Edit foto ini</string>
+
+    <string name="action_back">Kembali</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_redo">Redo</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_export">Export</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_apply">Terapkan</string>
+    <string name="action_done">Selesai</string>
+
+    <string name="tool_crop">Crop</string>
+    <string name="tool_rotate_left">Putar kiri</string>
+    <string name="tool_rotate_right">Putar kanan</string>
+    <string name="tool_flip_horizontal">Flip H</string>
+    <string name="tool_flip_vertical">Flip V</string>
+
+    <string name="crop_title">Crop</string>
+    <string name="crop_reset">Bingkai penuh</string>
+    <string name="aspect_free">Bebas</string>
+    <string name="aspect_original">Asli</string>
+
+    <string name="editor_loading">Membuka foto…</string>
+    <string name="editor_zoom">%1$s× · ketuk untuk pas layar</string>
+    <string name="editor_preview_description">Pratinjau foto. Cubit untuk zoom, ketuk dua kali untuk memperbesar.</string>
+    <string name="error_unsupported">Format foto tidak didukung atau file rusak.</string>
+    <string name="error_no_access">Foto tidak dapat dibuka. Mungkin sudah dipindahkan, dihapus, atau izinnya dicabut.</string>
+    <string name="error_memory">Memori perangkat tidak cukup untuk foto ini. Tutup aplikasi lain lalu coba lagi.</string>
+
+    <string name="export_title">Export foto</string>
+    <string name="export_format">Format</string>
+    <string name="export_quality">Kualitas</string>
+    <string name="export_png_note">PNG disimpan tanpa penurunan kualitas (lossless).</string>
+    <string name="export_resolution">Resolusi: %1$d × %2$d px</string>
+    <string name="export_resolution_reduced">Diperkecil dari resolusi asli karena memori perangkat terbatas.</string>
+    <string name="export_original_safe">Disimpan sebagai file baru. Foto asli tidak diubah.</string>
+    <string name="export_save">Simpan ke galeri</string>
+    <string name="export_step_decoding">Membaca foto asli…</string>
+    <string name="export_step_rendering">Menerapkan editan…</string>
+    <string name="export_step_saving">Menyimpan file…</string>
+    <string name="export_done_title">Tersimpan</string>
+    <string name="export_done_body">%1$s\ndi %2$s\n%3$d × %4$d px</string>
+    <string name="export_failed">Export gagal. Periksa ruang penyimpanan lalu coba lagi.</string>
+    <string name="export_permission_denied">Izin penyimpanan diperlukan untuk menyimpan di Android 8 dan 9.</string>
+
+    <string name="tab_transform">Transform</string>
+    <string name="tab_adjust">Sesuaikan</string>
+    <string name="adj_exposure">Exposure</string>
+    <string name="adj_brightness">Brightness</string>
+    <string name="adj_contrast">Contrast</string>
+    <string name="adj_highlights">Highlights</string>
+    <string name="adj_shadows">Shadows</string>
+    <string name="adj_whites">Whites</string>
+    <string name="adj_blacks">Blacks</string>
+    <string name="adj_saturation">Saturation</string>
+    <string name="adj_vibrance">Vibrance</string>
+    <string name="adj_temperature">Temperature</string>
+    <string name="adj_tint">Tint</string>
+    <string name="adjust_reset_all">Atur ulang semua</string>
+    <string name="adjust_reset_one">Atur ulang %1$s</string>
+    <string name="adjust_preview_failed">Memori tidak cukup untuk pratinjau penyesuaian. Hasil export tetap benar.</string>
+    <string name="export_step_adjusting">Menerapkan penyesuaian…</string>
+</resources>

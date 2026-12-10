@@ -1,0 +1,385 @@
+package com.fatih.photoeditor.ui.editor
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fatih.photoeditor.R
+import com.fatih.photoeditor.data.MediaPermissions
+import com.fatih.photoeditor.domain.editor.CropDraft
+import com.fatih.photoeditor.domain.editor.EditAction
+import com.fatih.photoeditor.domain.model.AdjustmentKind
+import com.fatih.photoeditor.ui.components.IconAction
+import com.fatih.photoeditor.ui.theme.AppColors
+
+@Composable
+fun EditorScreen(
+    onBack: () -> Unit,
+    viewModel: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val export by viewModel.export.collectAsStateWithLifecycle()
+    val settings by viewModel.exportSettings.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    var permissionDenied by remember { mutableStateOf(false) }
+    val writePermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) viewModel.openExport() else permissionDenied = true
+    }
+
+    val cropping = (state as? EditorUiState.Ready)?.document?.isCropping == true
+    BackHandler(enabled = cropping) { viewModel.onAction(EditAction.CancelCrop) }
+
+    EditorContent(
+        state = state,
+        onAction = viewModel::onAction,
+        onBack = onBack,
+        onRetry = viewModel::load,
+        onExport = {
+            if (MediaPermissions.needsWritePermission(context)) {
+                writePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                viewModel.openExport()
+            }
+        },
+    )
+
+    ExportDialog(
+        state = export,
+        settings = settings,
+        onSettingsChange = viewModel::updateExportSettings,
+        onConfirm = viewModel::startExport,
+        onDismiss = viewModel::closeExport,
+    )
+
+    if (permissionDenied) {
+        AlertDialog(
+            onDismissRequest = { permissionDenied = false },
+            text = { Text(stringResource(R.string.export_permission_denied)) },
+            confirmButton = {
+                TextButton(onClick = { permissionDenied = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+}
+
+/** The editor without any ViewModel, so it can be tested on its own. */
+@Composable
+fun EditorContent(
+    state: EditorUiState,
+    onAction: (EditAction) -> Unit,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onExport: () -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.Background)
+            .safeDrawingPadding(),
+    ) {
+        val landscape = maxWidth > maxHeight
+        val roomForTitle = maxWidth >= 480.dp
+        when (state) {
+            EditorUiState.Loading -> Message(onBack) {
+                CircularProgressIndicator()
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.editor_loading))
+            }
+            is EditorUiState.Failed -> Message(onBack) {
+                Text(
+                    text = stringResource(
+                        when (state.reason) {
+                            LoadFailure.UNSUPPORTED -> R.string.error_unsupported
+                            LoadFailure.NO_ACCESS -> R.string.error_no_access
+                            LoadFailure.OUT_OF_MEMORY -> R.string.error_memory
+                        },
+                    ),
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onRetry) { Text(stringResource(R.string.gallery_retry)) }
+            }
+            is EditorUiState.Ready -> ReadyEditor(
+                state = state,
+                landscape = landscape,
+                roomForTitle = roomForTitle,
+                onAction = onAction,
+                onBack = onBack,
+                onExport = onExport,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReadyEditor(
+    state: EditorUiState.Ready,
+    landscape: Boolean,
+    roomForTitle: Boolean,
+    onAction: (EditAction) -> Unit,
+    onBack: () -> Unit,
+    onExport: () -> Unit,
+) {
+    // Kept as plain ints so they survive rotation without a custom saver.
+    var tabIndex by rememberSaveable { mutableIntStateOf(EditorTab.TRANSFORM.ordinal) }
+    var kindIndex by rememberSaveable { mutableIntStateOf(AdjustmentKind.EXPOSURE.ordinal) }
+    val tab = EditorTab.entries[tabIndex.coerceIn(0, EditorTab.entries.lastIndex)]
+    val kind = AdjustmentKind.entries[kindIndex.coerceIn(0, AdjustmentKind.entries.lastIndex)]
+    val cropping = state.document.isCropping
+
+    if (landscape) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                TopBar(state, roomForTitle, onAction, onBack, onExport)
+                PreviewArea(state, onAction, Modifier.weight(1f).fillMaxWidth())
+            }
+            Column(
+                modifier = Modifier
+                    .width(260.dp)
+                    .fillMaxHeight()
+                    .background(AppColors.Panel),
+            ) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Controls(state, tab, kind, { kindIndex = it.ordinal }, onAction, landscape = true)
+                }
+                if (!cropping) {
+                    EditorTabs(tab, { tabIndex = it.ordinal })
+                }
+            }
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopBar(state, roomForTitle, onAction, onBack, onExport)
+            PreviewArea(state, onAction, Modifier.weight(1f).fillMaxWidth())
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(AppColors.Panel),
+            ) {
+                Controls(state, tab, kind, { kindIndex = it.ordinal }, onAction, landscape = false)
+                if (!cropping) {
+                    EditorTabs(tab, { tabIndex = it.ordinal })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(onBack: () -> Unit, content: @Composable () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        IconAction(
+            icon = R.drawable.ic_back,
+            label = stringResource(R.string.action_back),
+            onClick = onBack,
+            modifier = Modifier.padding(4.dp),
+        )
+        Column(
+            modifier = Modifier.align(Alignment.Center).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun TopBar(
+    state: EditorUiState.Ready,
+    showTitle: Boolean,
+    onAction: (EditAction) -> Unit,
+    onBack: () -> Unit,
+    onExport: () -> Unit,
+) {
+    val document = state.document
+    Row(
+        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        IconAction(
+            icon = R.drawable.ic_back,
+            label = stringResource(R.string.action_back),
+            onClick = { if (document.isCropping) onAction(EditAction.CancelCrop) else onBack() },
+        )
+        if (document.isCropping) {
+            Text(
+                text = stringResource(R.string.crop_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        } else {
+            Text(
+                text = if (showTitle) state.info.displayName else "",
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconAction(
+                icon = R.drawable.ic_undo,
+                label = stringResource(R.string.action_undo),
+                onClick = { onAction(EditAction.Undo) },
+                enabled = document.history.canUndo,
+            )
+            IconAction(
+                icon = R.drawable.ic_redo,
+                label = stringResource(R.string.action_redo),
+                onClick = { onAction(EditAction.Redo) },
+                enabled = document.history.canRedo,
+            )
+            IconAction(
+                icon = R.drawable.ic_reset,
+                label = stringResource(R.string.action_reset),
+                onClick = { onAction(EditAction.Reset) },
+                // Also counts a slider that is being dragged right now.
+                enabled = !document.effectiveState.isOriginal,
+            )
+            Button(
+                onClick = onExport,
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.padding(end = 4.dp),
+            ) {
+                Text(stringResource(R.string.action_export))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewArea(
+    state: EditorUiState.Ready,
+    onAction: (EditAction) -> Unit,
+    modifier: Modifier,
+) {
+    val document = state.document
+    Box(modifier = modifier.background(AppColors.Canvas)) {
+        Crossfade(targetState = document.isCropping, label = "preview") { cropping ->
+            if (cropping) {
+                CropCanvas(
+                    bitmap = state.display,
+                    logicalWidth = state.preview.width,
+                    logicalHeight = state.preview.height,
+                    version = state.displayVersion,
+                    orientation = document.state.orientation,
+                    // Falls back to the applied crop while this layer fades out.
+                    draft = document.cropDraft ?: CropDraft(document.state.crop),
+                    onDrag = { start, handle, dx, dy ->
+                        onAction(EditAction.DragCrop(start, handle, dx, dy))
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                PhotoCanvas(
+                    bitmap = state.display,
+                    logicalWidth = state.preview.width,
+                    logicalHeight = state.preview.height,
+                    version = state.displayVersion,
+                    state = document.state,
+                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                )
+            }
+        }
+        if (state.previewWarning) {
+            Text(
+                text = stringResource(R.string.adjust_preview_failed),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+private enum class PanelMode { CROP, TRANSFORM, ADJUST }
+
+@Composable
+private fun Controls(
+    state: EditorUiState.Ready,
+    tab: EditorTab,
+    selectedKind: AdjustmentKind,
+    onSelectKind: (AdjustmentKind) -> Unit,
+    onAction: (EditAction) -> Unit,
+    landscape: Boolean,
+) {
+    val document = state.document
+    val draft = document.cropDraft
+    val mode = when {
+        draft != null -> PanelMode.CROP
+        tab == EditorTab.ADJUST -> PanelMode.ADJUST
+        else -> PanelMode.TRANSFORM
+    }
+    AnimatedContent(
+        targetState = mode,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "controls",
+    ) { panel ->
+        when (panel) {
+            PanelMode.CROP -> {
+                val aspect = draft?.aspect ?: CropDraft(document.state.crop).aspect
+                if (landscape) CropColumn(aspect, onAction) else CropBar(aspect, onAction)
+            }
+            PanelMode.TRANSFORM -> if (landscape) ToolColumns(onAction) else ToolRow(onAction)
+            PanelMode.ADJUST -> if (landscape) {
+                AdjustmentList(document.effectiveAdjustments, onAction)
+            } else {
+                AdjustmentPanel(document.effectiveAdjustments, selectedKind, onSelectKind, onAction)
+            }
+        }
+    }
+}
