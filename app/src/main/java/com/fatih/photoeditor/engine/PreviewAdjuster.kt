@@ -1,6 +1,7 @@
 package com.fatih.photoeditor.engine
 
 import android.graphics.Bitmap
+import com.fatih.photoeditor.domain.adjust.PixelPipeline
 import com.fatih.photoeditor.domain.model.Adjustments
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -33,8 +34,11 @@ class PreviewAdjuster(private val source: Bitmap) {
     private val liveBuffers = Buffers()
     private val fullBuffers = Buffers()
 
-    /** Renders one picture at a time; a newer request cancels and replaces an older one. */
     suspend fun render(adjustments: Adjustments, quality: PreviewQuality): Bitmap =
+        render(PixelPipeline(adjustments), quality)
+
+    /** Renders one picture at a time; a newer request cancels and replaces an older one. */
+    suspend fun render(pipeline: PixelPipeline, quality: PreviewQuality): Bitmap =
         lock.withLock {
             // Scaling the proxy and allocating bitmaps are not work for the main thread.
             withContext(Dispatchers.Default) {
@@ -43,7 +47,7 @@ class PreviewAdjuster(private val source: Bitmap) {
                     PreviewQuality.FULL -> source to fullBuffers
                 }
                 val target = buffers.next(input.width, input.height)
-                AdjustmentRenderer.render(input, target, adjustments)
+                AdjustmentRenderer.render(input, target, pipeline)
                 target
             }
         }

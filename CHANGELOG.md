@@ -1,5 +1,57 @@
 # Changelog
 
+## Stage 3 - Advanced Color Grading (0.3.0)
+
+### Ditambahkan
+- Tab **Warna** di editor (tab ketiga, setelah Transform dan Sesuaikan) dengan lima bagian:
+  - **HSL**: 8 pita warna x Hue / Saturation / Luminance (-100..100), pita saling berpadu halus.
+  - **Kurva**: kurva master (RGB), merah, hijau, biru; titik ditambah dengan menyentuh garis, digeser dengan
+    diseret, dihapus dengan ketuk dua kali. Kurva monoton, maks. 12 titik.
+  - **Roda**: roda warna Bayangan, Tengah, Sorotan, dan Global (hue, saturasi, luminance).
+  - **Balance**: Cyan-Merah, Magenta-Hijau, Kuning-Biru untuk bayangan / tengah / sorotan, dengan sakelar
+    "Jaga kecerahan".
+  - **LUT**: 6 tampilan bawaan, impor file `.cube` (3D dan 1D), slider intensitas, hapus LUT impor.
+- Tombol "Atur ulang bagian ini" untuk tiap bagian (satu langkah undo).
+- `PixelPipeline`: satu jalur piksel (penyesuaian Stage 2, lalu grading Stage 3) yang dipakai pratinjau dan export.
+- `LutStore`: LUT impor disalin ke penyimpanan privat aplikasi dan dikenali lewat hash isi (impor ulang file yang
+  sama tidak menggandakan). Maks. 24 MB.
+- Banner di pratinjau bila LUT yang dipakai sebuah edit tidak ditemukan; tahap LUT dilewati di pratinjau dan export.
+- Ikon tab Warna (`ic_color`).
+
+### Diubah
+- Format sesi edit menjadi **v3** (grading disimpan); sesi v1 dan v2 tetap terbaca.
+- Tombol tab kini menumpuk ikon di atas label agar tiga tab muat di panel landscape selebar 260 dp.
+- Tinggi panel Warna di portrait dibatasi sekitar 42% tinggi layar dan bisa di-scroll di dalamnya, agar foto
+  tetap besar.
+- Tombol Reset di bilah atas juga aktif bila hanya grading yang diubah.
+- `AdjustmentRenderer` dan `PreviewAdjuster` kini menerima `PixelPipeline` (tanda tangan Stage 2 tetap ada).
+- Versi aplikasi 0.3.0 (`versionCode` 3).
+
+### Pengujian
+- 177 unit test `:domain` (91 baru): model grading dan validasinya, kurva monoton, tiap tahap `ColorGradePipeline`
+  (identitas, alpha, netral, urutan, intensitas LUT), parser `.cube` 3D/1D dan pesan galat, LUT bawaan,
+  draft/commit/undo grading, roda warna, codec v3 dan pembacaan v1/v2.
+- 33 test instrumented baru: 17 test UI tab Warna di `EditorContentTest` (pindah bagian, geser slider = satu
+  undo, titik kurva, roda, switch Balance, pilih LUT, banner LUT hilang, tab disembunyikan saat crop, landscape),
+  5 test `AdjustmentRendererTest` untuk grading, dan 11 test `LutStoreTest` (impor, duplikat, file rusak, terlalu
+  besar, hapus, id tidak aman). Dijalankan manual lewat workflow device tests.
+
+### Perbaikan yang ditemukan saat pengujian
+- Benchmark menunjukkan tahap HSL sekitar 7 kali lebih lambat dari seharusnya karena operator sisa float (`%`)
+  per piksel. Diganti dengan hitungan yang hasilnya identik; semua tahap + penyesuaian + LUT untuk 3,1 MP turun
+  dari sekitar 1,3 detik menjadi sekitar 0,46 detik (satu thread, JVM desktop). Tahap grading juga dipecah menjadi
+  fungsi kecil per tahap.
+- Gestur kurva: sentuhan di area kosong kini tidak diambil alih editor kurva sehingga panel tetap bisa di-scroll.
+
+### Batasan yang diketahui
+- Build Gradle/AGP dan semua test instrumented belum dijalankan di lingkungan pengembangan (tidak ada akses
+  Maven/SDK). Stage 2 belum dikonfirmasi berhasil di-build oleh pengguna; Stage 3 dibangun di atasnya.
+- Gestur kurva dan roda warna, serta kecepatan di HP, belum dicoba di perangkat.
+- Kurva hanya bisa diedit dengan gestur (tidak ada input angka).
+- Menghapus LUT impor tidak membersihkan referensinya di sesi foto lain; foto itu menampilkan banner "LUT tidak
+  ditemukan".
+- "Selective Color" tidak diklaim sebagai fitur tersendiri; HSL per pita warna adalah yang paling dekat.
+
 ## Stage 2 - Professional Adjustments (0.2.0)
 
 ### Ditambahkan

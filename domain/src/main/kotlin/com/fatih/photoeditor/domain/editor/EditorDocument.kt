@@ -6,6 +6,7 @@ import com.fatih.photoeditor.domain.history.History
 import com.fatih.photoeditor.domain.model.AdjustmentKind
 import com.fatih.photoeditor.domain.model.Adjustments
 import com.fatih.photoeditor.domain.model.AspectRatio
+import com.fatih.photoeditor.domain.model.ColorGrading
 import com.fatih.photoeditor.domain.model.CropRect
 import com.fatih.photoeditor.domain.model.EditState
 
@@ -48,6 +49,19 @@ sealed interface EditAction {
 
     /** Every slider back to 0 as one undo step; geometry is kept. */
     data object ResetAdjustments : EditAction
+
+    /**
+     * Stage 3: a colour control is being dragged (a curve point, a wheel, a slider). Works like
+     * [AdjustLive]: shown at once, outside the undo history until [GradeCommit].
+     */
+    data class GradeLive(val grading: ColorGrading) : EditAction
+    data object GradeCommit : EditAction
+
+    /** One finished colour change (picking a LUT, resetting a section) as one undo step. */
+    data class SetGrading(val grading: ColorGrading) : EditAction
+
+    /** All colour grading back to nothing as one undo step; adjustments and geometry are kept. */
+    data object ResetGrading : EditAction
 }
 
 /** The complete editing session for one photo, as an immutable value. */
@@ -57,6 +71,7 @@ data class EditorDocument(
     val history: History<EditState> = History(EditState.Original),
     val cropDraft: CropDraft? = null,
     val adjustDraft: Adjustments? = null,
+    val gradeDraft: ColorGrading? = null,
 ) {
     val state: EditState get() = history.present
     val isCropping: Boolean get() = cropDraft != null
@@ -64,9 +79,16 @@ data class EditorDocument(
     /** What the sliders show: the value being dragged, otherwise the committed one. */
     val effectiveAdjustments: Adjustments get() = adjustDraft ?: state.adjustments
 
+    /** What the colour controls show: the value being dragged, otherwise the committed one. */
+    val effectiveGrading: ColorGrading get() = gradeDraft ?: state.grading
+
     /** What the preview should draw. */
     val effectiveState: EditState
-        get() = if (adjustDraft == null) state else state.copy(adjustments = adjustDraft)
+        get() = if (adjustDraft == null && gradeDraft == null) {
+            state
+        } else {
+            state.copy(adjustments = effectiveAdjustments, grading = effectiveGrading)
+        }
 
     private val orientedWidth: Int
         get() = if (state.orientation.swapsAxes) imageHeight else imageWidth
@@ -83,17 +105,21 @@ data class EditorDocument(
         EditAction.RotateRight -> commit(state.rotateRight())
         EditAction.FlipHorizontal -> commit(state.flipHorizontal())
         EditAction.FlipVertical -> commit(state.flipVertical())
-        EditAction.Undo -> copy(history = history.undo(), adjustDraft = null)
-        EditAction.Redo -> copy(history = history.redo(), adjustDraft = null)
+        EditAction.Undo -> copy(history = history.undo(), adjustDraft = null, gradeDraft = null)
+        EditAction.Redo -> copy(history = history.redo(), adjustDraft = null, gradeDraft = null)
         EditAction.Reset ->
-            if (state.isOriginal) copy(adjustDraft = null) else commit(EditState.Original)
-        EditAction.StartCrop -> copy(cropDraft = CropDraft(state.crop), adjustDraft = null)
+            if (state.isOriginal) copy(adjustDraft = null, gradeDraft = null) else commit(EditState.Original)
+        EditAction.StartCrop -> copy(cropDraft = CropDraft(state.crop), adjustDraft = null, gradeDraft = null)
         is EditAction.AdjustLive ->
             copy(adjustDraft = effectiveAdjustments.withValue(action.kind, action.value))
         EditAction.AdjustCommit -> adjustDraft?.let { commitAdjustments(it) } ?: this
         is EditAction.ResetAdjustment ->
             commitAdjustments(effectiveAdjustments.withValue(action.kind, 0))
         EditAction.ResetAdjustments -> commitAdjustments(Adjustments.None)
+        is EditAction.GradeLive -> if (action.grading.isValid) copy(gradeDraft = action.grading) else this
+        EditAction.GradeCommit -> gradeDraft?.let { commitGrading(it) } ?: this
+        is EditAction.SetGrading -> commitGrading(action.grading)
+        EditAction.ResetGrading -> commitGrading(ColorGrading.None)
         is EditAction.SelectAspect,
         is EditAction.DragCrop,
         EditAction.ResetCrop,
@@ -138,11 +164,19 @@ data class EditorDocument(
             EditAction.AdjustCommit,
             is EditAction.ResetAdjustment,
             EditAction.ResetAdjustments,
+            is EditAction.GradeLive,
+            EditAction.GradeCommit,
+            is EditAction.SetGrading,
+            EditAction.ResetGrading,
             -> this
         }
 
     private fun commit(next: EditState): EditorDocument =
-        copy(history = history.push(next), adjustDraft = null)
+        copy(history = history.push(next), adjustDraft = null, gradeDraft = null)
+
+    /** Grading that fails validation (a corrupt value from outside) is ignored, never stored. */
+    private fun commitGrading(grading: ColorGrading): EditorDocument =
+        if (grading.isValid) commit(state.copy(grading = grading)) else copy(gradeDraft = null)
 
     private fun commitAdjustments(adjustments: Adjustments): EditorDocument =
         commit(state.copy(adjustments = adjustments))

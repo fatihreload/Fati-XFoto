@@ -16,6 +16,8 @@ import com.fatih.photoeditor.domain.export.MemoryPlanner
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.geometry.RenderPlan
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.data.LutStore
+import com.fatih.photoeditor.domain.adjust.PixelPipeline
 import com.fatih.photoeditor.engine.AdjustmentRenderer
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.GeometryRenderer
@@ -56,6 +58,7 @@ class ImageExporter(
     private val context: Context,
     private val decoder: PhotoDecoder,
     private val memory: DeviceMemory,
+    private val luts: LutStore,
 ) {
 
     fun plannedSize(info: SourceInfo, state: EditState): ExportSize {
@@ -108,7 +111,7 @@ class ImageExporter(
 
     private fun sampleFor(info: SourceInfo, state: EditState, plan: RenderPlan): Int {
         val needsCopy = !info.exifOrientation.then(state.orientation).isIdentity ||
-            !state.adjustments.isNone
+            !(state.adjustments.isNone && state.grading.isNone)
         return MemoryPlanner.exportSampleSize(
             width = plan.sourceRect.width,
             height = plan.sourceRect.height,
@@ -152,9 +155,10 @@ class ImageExporter(
                 decoded.recycle()
             }
         }
-        if (state.adjustments.isNone) return geometric
+        val pipeline = pipelineFor(state)
+        if (pipeline.isIdentity) return geometric
 
-        // Adjustments act on each pixel alone, so they are applied after turning and
+        // Colour edits act on each pixel alone, so they are applied after turning and
         // cropping (fewer pixels) with an identical result, and in place when possible.
         onStep(ExportStep.ADJUSTING)
         val target = if (geometric.isMutable) {
@@ -165,8 +169,19 @@ class ImageExporter(
             geometric.recycle()
             copy
         }
-        AdjustmentRenderer.applyInPlace(target, state.adjustments)
+        AdjustmentRenderer.applyInPlace(target, pipeline)
         return target
+    }
+
+    /**
+     * The same pipeline the preview runs. A look-up table that is no longer there is skipped
+     * here exactly as in the preview, where the editor says so.
+     */
+    private suspend fun pipelineFor(state: EditState): PixelPipeline {
+        val lut = state.grading.lut?.let { selection ->
+            withContext(Dispatchers.IO) { luts.load(selection.id) }
+        }
+        return PixelPipeline(state.adjustments, state.grading, lut)
     }
 
     private fun save(

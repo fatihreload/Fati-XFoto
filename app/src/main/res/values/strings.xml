@@ -90,4 +90,62 @@
     <string name="adjust_reset_one">Atur ulang %1$s</string>
     <string name="adjust_preview_failed">Memori tidak cukup untuk pratinjau penyesuaian. Hasil export tetap benar.</string>
     <string name="export_step_adjusting">Menerapkan penyesuaian…</string>
+
+    <!-- Stage 3: colour grading -->
+    <string name="tab_color">Warna</string>
+    <string name="color_section_hsl">HSL</string>
+    <string name="color_section_curves">Kurva</string>
+    <string name="color_section_wheels">Roda</string>
+    <string name="color_section_balance">Balance</string>
+    <string name="color_section_lut">LUT</string>
+    <string name="color_reset_section">Atur ulang bagian ini</string>
+
+    <string name="hsl_red">Merah</string>
+    <string name="hsl_orange">Jingga</string>
+    <string name="hsl_yellow">Kuning</string>
+    <string name="hsl_green">Hijau</string>
+    <string name="hsl_aqua">Aqua</string>
+    <string name="hsl_blue">Biru</string>
+    <string name="hsl_purple">Ungu</string>
+    <string name="hsl_magenta">Magenta</string>
+    <string name="hsl_channel_hue">Hue</string>
+    <string name="hsl_channel_saturation">Saturation</string>
+    <string name="hsl_channel_luminance">Luminance</string>
+    <string name="hsl_slider_description">%1$s, %2$s</string>
+
+    <string name="curve_master">RGB</string>
+    <string name="curve_red">Merah</string>
+    <string name="curve_green">Hijau</string>
+    <string name="curve_blue">Biru</string>
+    <string name="curve_hint">Seret garis untuk membuat titik. Ketuk dua kali pada titik untuk menghapusnya.</string>
+    <string name="curve_reset">Atur ulang kurva ini</string>
+    <string name="curve_description">Editor kurva %1$s, %2$d titik</string>
+
+    <string name="tone_shadows">Bayangan</string>
+    <string name="tone_midtones">Tengah</string>
+    <string name="tone_highlights">Sorotan</string>
+    <string name="tone_global">Global</string>
+    <string name="wheel_description">Roda warna %1$s. Seret untuk memilih warna.</string>
+    <string name="wheel_values">Hue %1$d°, saturasi %2$d</string>
+    <string name="wheel_luminance">Luminance</string>
+
+    <string name="balance_cyan_red">Cyan - Merah</string>
+    <string name="balance_magenta_green">Magenta - Hijau</string>
+    <string name="balance_yellow_blue">Kuning - Biru</string>
+    <string name="balance_preserve">Jaga kecerahan</string>
+
+    <string name="lut_none">Tanpa LUT</string>
+    <string name="lut_import">Impor .cube</string>
+    <string name="lut_strength">Intensitas</string>
+    <string name="lut_remove">Hapus LUT ini</string>
+    <string name="lut_missing">LUT pada edit ini tidak ditemukan, jadi dilewati. Pilih LUT lain atau impor ulang.</string>
+    <string name="lut_error_invalid">File LUT tidak bisa dipakai: %1$s</string>
+    <string name="lut_error_unreadable">File LUT tidak bisa dibaca.</string>
+    <string name="lut_error_too_large">File LUT terlalu besar (maksimal 24 MB).</string>
+    <string name="lut_builtin_cinematic">Sinematik</string>
+    <string name="lut_builtin_warm_film">Film hangat</string>
+    <string name="lut_builtin_cool_matte">Matte dingin</string>
+    <string name="lut_builtin_faded">Pudar</string>
+    <string name="lut_builtin_punchy">Tajam</string>
+    <string name="lut_builtin_mono">Hitam putih</string>
 </resources>

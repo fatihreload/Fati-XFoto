@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertExists
@@ -17,17 +19,32 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.center
+import androidx.compose.ui.test.height
+import androidx.compose.ui.test.width
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.editor.EditorDocument
+import com.fatih.photoeditor.data.LutInfo
+import com.fatih.photoeditor.domain.lut.BuiltInLuts
 import com.fatih.photoeditor.domain.model.AdjustmentKind
+import com.fatih.photoeditor.domain.model.ColorGrading
+import com.fatih.photoeditor.domain.model.HslBand
+import com.fatih.photoeditor.domain.model.HslChannel
+import com.fatih.photoeditor.domain.model.LutSelection
+import com.fatih.photoeditor.domain.model.Wheel
+import com.fatih.photoeditor.domain.model.WheelRange
 import com.fatih.photoeditor.domain.model.Orientation
 import com.fatih.photoeditor.engine.SourceInfo
 import com.fatih.photoeditor.ui.editor.EditorContent
+import com.fatih.photoeditor.ui.editor.LutController
 import com.fatih.photoeditor.ui.editor.EditorUiState
 import com.fatih.photoeditor.ui.theme.PhotoEditorTheme
 import org.junit.Assert.assertEquals
@@ -53,6 +70,8 @@ class EditorContentTest {
         height: Int = 0,
         display: Bitmap? = null,
         warning: Boolean = false,
+        lutMissing: Boolean = false,
+        luts: LutController = LutController.None,
     ) {
         val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
         val info = SourceInfo(40, 20, Orientation.Identity, "test.jpg")
@@ -71,11 +90,13 @@ class EditorContentTest {
                             document = document,
                             display = display ?: bitmap,
                             previewWarning = warning,
+                            lutMissing = lutMissing,
                         ),
                         onAction = { document = document.reduce(it) },
                         onBack = {},
                         onRetry = {},
                         onExport = { exportClicks++ },
+                        luts = luts,
                     )
                 }
             }
@@ -264,5 +285,258 @@ class EditorContentTest {
         assertEquals(Orientation.RotateRight, latest?.state?.orientation)
         rule.onNodeWithText("Crop").performClick()
         rule.onNodeWithText("Terapkan").assertIsEnabled()
+    }
+
+    // ---- Stage 3: colour grading ----------------------------------------------------
+
+    private fun grading(): ColorGrading = latest!!.state.grading
+
+    private fun openColour() {
+        rule.onNodeWithText("Warna").performClick()
+    }
+
+    private fun builtInLuts() = LutController(
+        choices = BuiltInLuts.ids.map { LutInfo(it, it, builtIn = true) },
+    )
+
+    @Test
+    fun colourTabOpensOnTheHslSectionWithNothingToReset() {
+        showPortrait()
+        openColour()
+        rule.onNodeWithContentDescription("Merah, Hue").assertExists()
+        rule.onNodeWithContentDescription("Merah, Saturation").assertExists()
+        rule.onNodeWithContentDescription("Merah, Luminance").assertExists()
+        rule.onNodeWithText("Atur ulang bagian ini").assertIsNotEnabled()
+        // Back to the transform tools.
+        rule.onNodeWithText("Transform").performClick()
+        rule.onNodeWithText("Putar kanan").assertIsEnabled()
+    }
+
+    @Test
+    fun draggingAnHslSliderEditsTheGradingAndIsOneUndoStep() {
+        showPortrait()
+        openColour()
+        rule.onNodeWithContentDescription("Merah, Saturation").performTouchInput { swipeRight() }
+
+        assertTrue(
+            "red saturation should have moved up",
+            grading().hsl[HslBand.RED, HslChannel.SATURATION] > 50,
+        )
+        rule.onNodeWithContentDescription("Undo").assertIsEnabled()
+
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertTrue(grading().isNone)
+        rule.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun anotherHslBandCanBePicked() {
+        showPortrait()
+        openColour()
+        rule.onNodeWithText("Kuning").performClick()
+        rule.onNodeWithContentDescription("Kuning, Hue").assertExists()
+        rule.onNodeWithContentDescription("Merah, Hue").assertDoesNotExist()
+    }
+
+    @Test
+    fun anEditedBandIsMarkedInTheList() {
+        showPortrait()
+        rule.runOnIdle {
+            val edited = ColorGrading.None.copy(
+                hsl = ColorGrading.None.hsl.with(HslBand.RED, HslChannel.HUE, 12),
+            )
+            send(EditAction.SetGrading(edited))
+        }
+        openColour()
+        rule.onNodeWithText("Merah •").assertExists()
+        rule.onNodeWithText("Kuning").assertExists()
+    }
+
+    @Test
+    fun everySectionOpens() {
+        showPortrait()
+        openColour()
+
+        rule.onNodeWithText("Kurva").performClick()
+        rule.onNodeWithContentDescription("Editor kurva RGB, 2 titik").assertExists()
+
+        rule.onNodeWithText("Roda").performClick()
+        rule.onNodeWithContentDescription("Roda warna Bayangan. Seret untuk memilih warna.").assertExists()
+
+        rule.onNodeWithText("Balance").performClick()
+        rule.onNodeWithContentDescription("Bayangan, Cyan - Merah").assertExists()
+
+        rule.onNodeWithText("LUT").performClick()
+        rule.onNodeWithText("Tanpa LUT").assertExists()
+        rule.onNodeWithText("Impor .cube").assertIsEnabled()
+
+        rule.onNodeWithText("HSL").performClick()
+        rule.onNodeWithContentDescription("Merah, Hue").assertExists()
+    }
+
+    @Test
+    fun draggingOnTheCurveMakesAPointAndIsOneUndoStep() {
+        showPortrait()
+        openColour()
+        rule.onNodeWithText("Kurva").performClick()
+        rule.onNodeWithContentDescription("Editor kurva RGB, 2 titik").performTouchInput {
+            // From the middle of the straight line, upwards: a third point appears there.
+            swipe(start = center, end = Offset(center.x, center.y - 40f))
+        }
+        val master = grading().curves.master
+        assertEquals(3, master.points.size)
+        assertTrue("the new point should lie above the diagonal", master.points[1].y > master.points[1].x)
+
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertTrue(grading().curves.master.isIdentity)
+    }
+
+    @Test
+    fun resetCurveRestoresAStraightLine() {
+        showPortrait()
+        rule.runOnIdle {
+            val curved = ColorGrading.None.curves.master.insert(500, 700)
+            send(EditAction.SetGrading(ColorGrading.None.copy(curves = ColorGrading.None.curves.copy(master = curved))))
+        }
+        openColour()
+        rule.onNodeWithText("Kurva").performClick()
+        rule.onNodeWithContentDescription("Editor kurva RGB, 3 titik").assertExists()
+        rule.onNodeWithText("Atur ulang kurva ini").assertIsEnabled()
+        rule.onNodeWithText("Atur ulang kurva ini").performClick()
+        assertTrue(grading().curves.master.isIdentity)
+    }
+
+    @Test
+    fun tappingTheWheelPicksAColourAndCommitsIt() {
+        showPortrait()
+        openColour()
+        rule.onNodeWithText("Roda").performClick()
+        rule.onNodeWithContentDescription("Roda warna Bayangan. Seret untuk memilih warna.").performTouchInput {
+            // Four fifths of the way to the right edge: hue 0 (east), strongly saturated.
+            click(Offset(width * 0.9f, height * 0.5f))
+        }
+        val shadows = grading().wheels.shadows
+        assertTrue("saturation was ${shadows.saturation}", shadows.saturation in 60..100)
+        // East is hue 0; a touch a pixel off the centre line may round to either side of it.
+        assertTrue("hue was ${shadows.hue}", shadows.hue <= 3 || shadows.hue >= 357)
+        rule.onNodeWithContentDescription("Undo").assertIsEnabled()
+    }
+
+    @Test
+    fun resetOnTheWheelsClearsOnlyTheSelectedWheel() {
+        showPortrait()
+        rule.runOnIdle {
+            val tinted = ColorGrading.None.wheels
+                .with(WheelRange.SHADOWS, Wheel(200, 40, 0))
+                .with(WheelRange.HIGHLIGHTS, Wheel(30, 50, 0))
+            send(EditAction.SetGrading(ColorGrading.None.copy(wheels = tinted)))
+        }
+        openColour()
+        rule.onNodeWithText("Roda").performClick()
+        rule.onNodeWithText("Atur ulang bagian ini").performClick()
+        assertTrue(grading().wheels.shadows.isNone)
+        assertEquals(Wheel(30, 50, 0), grading().wheels.highlights)
+    }
+
+    @Test
+    fun theBalanceSwitchTurnsLuminosityKeepingOff() {
+        showPortrait()
+        openColour()
+        rule.onNodeWithText("Balance").performClick()
+        assertTrue(grading().balance.preserveLuminosity)
+        rule.onNodeWithContentDescription("Jaga kecerahan").performClick()
+        assertEquals(false, grading().balance.preserveLuminosity)
+        rule.onNodeWithContentDescription("Undo").assertIsEnabled()
+    }
+
+    @Test
+    fun aBuiltInLookCanBeChosenTunedAndRemoved() {
+        // The list comes from outside, like the real screen; the choice is stored by the editor.
+        show(width = 360, height = 640, luts = builtInLuts())
+        openColour()
+        rule.onNodeWithText("LUT").performClick()
+        rule.onNodeWithText("Intensitas").assertDoesNotExist()
+
+        rule.onNodeWithText("Tanpa LUT").assertIsSelected()
+        rule.onNodeWithText("Sinematik").performClick()
+        assertEquals("builtin:cinematic", grading().lut?.id)
+        assertEquals(100, grading().lut?.strength)
+        rule.onNodeWithText("Sinematik").assertIsSelected()
+        rule.onNodeWithText("Tanpa LUT").assertIsNotSelected()
+        rule.onNodeWithText("Intensitas").assertExists()
+
+        rule.onNodeWithContentDescription("Intensitas").performTouchInput { click(Offset(width * 0.5f, height * 0.5f)) }
+        val strength = grading().lut!!.strength
+        assertTrue("strength was $strength", strength in 30..70)
+
+        rule.onNodeWithText("Tanpa LUT").performClick()
+        assertEquals(null, grading().lut)
+    }
+
+    @Test
+    fun theMissingLookBannerAppears() {
+        val message = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.lut_missing)
+        show(lutMissing = true)
+        rule.onNodeWithText(message).assertExists()
+    }
+
+    @Test
+    fun aMissingLookLeavesNoLookSelectedButKeepsTheStrengthControl() {
+        show(width = 360, height = 640, luts = builtInLuts())
+        rule.runOnIdle {
+            send(EditAction.SetGrading(ColorGrading.None.copy(lut = LutSelection("u-gone", 80))))
+        }
+        openColour()
+        rule.onNodeWithText("LUT").performClick()
+        rule.onNodeWithText("Intensitas").assertExists()
+        rule.onNodeWithText("Tanpa LUT").assertIsNotSelected()
+        rule.onNodeWithText("Sinematik").assertIsNotSelected()
+        assertEquals("u-gone", grading().lut?.id)
+    }
+
+    @Test
+    fun colourTabIsHiddenWhileCropping() {
+        showPortrait()
+        rule.onNodeWithText("Warna").assertExists()
+        rule.onNodeWithText("Crop").performClick()
+        rule.onNodeWithText("Warna").assertDoesNotExist()
+        rule.onNodeWithText("Batal").performClick()
+        rule.onNodeWithText("Warna").assertExists()
+    }
+
+    @Test
+    fun colourEditsAreIgnoredWhileCropping() {
+        showPortrait()
+        rule.onNodeWithText("Crop").performClick()
+        rule.runOnIdle {
+            send(EditAction.GradeLive(ColorGrading.None.copy(hsl = ColorGrading.None.hsl.with(HslBand.RED, HslChannel.HUE, 10))))
+            send(EditAction.GradeCommit)
+        }
+        rule.waitForIdle()
+        assertTrue(grading().isNone)
+    }
+
+    @Test
+    fun landscapeColourPanelFillsTheSidePanel() {
+        showLandscape()
+        openColour()
+        rule.onNodeWithContentDescription("Merah, Hue").assertExists()
+        rule.onNodeWithText("Roda").performClick()
+        rule.onNodeWithContentDescription("Roda warna Bayangan. Seret untuk memilih warna.").assertExists()
+        rule.onNodeWithText("Kurva").performClick()
+        rule.onNodeWithContentDescription("Editor kurva RGB, 2 titik").assertExists()
+    }
+
+    @Test
+    fun aGradingAloneEnablesTheTopBarReset() {
+        showPortrait()
+        rule.onNodeWithContentDescription("Reset").assertIsNotEnabled()
+        rule.runOnIdle {
+            send(EditAction.SetGrading(ColorGrading.None.copy(lut = LutSelection("builtin:faded", 100))))
+        }
+        rule.onNodeWithContentDescription("Reset").assertIsEnabled()
+        rule.onNodeWithContentDescription("Reset").performClick()
+        assertTrue(latest!!.state.isOriginal)
     }
 }

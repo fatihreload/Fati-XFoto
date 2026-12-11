@@ -62,8 +62,20 @@ class EditSessionCodecTest {
     }
 
     @Test
-    fun savedTextIsVersionTwo() {
+    fun savedTextIsVersionThree() {
         val text = EditStateCodec.encode(EditState(adjustments = Adjustments(exposure = 7)))
-        assertEquals("v2;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0", text)
+        val zeros24 = List(24) { 0 }.joinToString(",")
+        val curve = "0:0,1000:1000"
+        assertEquals(
+            "v3;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-",
+            text,
+        )
+    }
+
+    @Test
+    fun versionTwoTextStillReads() {
+        val v2 = "v2;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0"
+        assertEquals(EditState(adjustments = Adjustments(exposure = 7)), EditStateCodec.decode(v2))
     }
 }

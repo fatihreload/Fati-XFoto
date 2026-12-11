@@ -1,7 +1,7 @@
 package com.fatih.photoeditor.engine
 
 import android.graphics.Bitmap
-import com.fatih.photoeditor.domain.adjust.AdjustmentPipeline
+import com.fatih.photoeditor.domain.adjust.PixelPipeline
 import com.fatih.photoeditor.domain.model.Adjustments
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -26,22 +26,28 @@ object AdjustmentRenderer {
     private const val MAX_ROWS = 64
 
     /** Writes [source] with [adjustments] applied into [target], which must match its size. */
-    suspend fun render(source: Bitmap, target: Bitmap, adjustments: Adjustments) {
+    suspend fun render(source: Bitmap, target: Bitmap, adjustments: Adjustments) =
+        render(source, target, PixelPipeline(adjustments))
+
+    /** Writes [source] with every colour edit of [pipeline] applied into [target]. */
+    suspend fun render(source: Bitmap, target: Bitmap, pipeline: PixelPipeline) {
         require(source.width == target.width && source.height == target.height) {
             "Bitmaps must have the same size"
         }
         require(target.isMutable) { "Target must be mutable" }
-        process(source, target, adjustments)
+        process(source, target, pipeline)
     }
 
     /** Changes [bitmap] itself. Used on the export result, which is already a private copy. */
-    suspend fun applyInPlace(bitmap: Bitmap, adjustments: Adjustments) {
+    suspend fun applyInPlace(bitmap: Bitmap, adjustments: Adjustments) =
+        applyInPlace(bitmap, PixelPipeline(adjustments))
+
+    suspend fun applyInPlace(bitmap: Bitmap, pipeline: PixelPipeline) {
         require(bitmap.isMutable) { "Bitmap must be mutable" }
-        process(bitmap, bitmap, adjustments)
+        process(bitmap, bitmap, pipeline)
     }
 
-    private suspend fun process(source: Bitmap, target: Bitmap, adjustments: Adjustments) {
-        val pipeline = AdjustmentPipeline(adjustments)
+    private suspend fun process(source: Bitmap, target: Bitmap, pipeline: PixelPipeline) {
         val width = source.width
         val height = source.height
         val rows = (BAND_PIXELS / width).coerceIn(MIN_ROWS, MAX_ROWS)

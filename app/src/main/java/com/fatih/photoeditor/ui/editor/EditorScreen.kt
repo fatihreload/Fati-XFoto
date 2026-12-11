@@ -45,6 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -64,7 +66,20 @@ fun EditorScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val export by viewModel.export.collectAsStateWithLifecycle()
     val settings by viewModel.exportSettings.collectAsStateWithLifecycle()
+    val lutChoices by viewModel.lutList.collectAsStateWithLifecycle()
+    val lutMessage by viewModel.lutMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    val luts = remember(lutChoices, lutMessage, viewModel) {
+        LutController(
+            choices = lutChoices,
+            message = lutMessage,
+            // A table that was just imported is applied at once; the person asked for it.
+            onImport = { uri -> viewModel.importLut(uri) { info -> viewModel.selectLut(info.id) } },
+            onRemove = viewModel::removeLut,
+            onDismissMessage = viewModel::dismissLutMessage,
+        )
+    }
 
     var permissionDenied by remember { mutableStateOf(false) }
     val writePermission = rememberLauncherForActivityResult(
@@ -88,6 +103,7 @@ fun EditorScreen(
                 viewModel.openExport()
             }
         },
+        luts = luts,
     )
 
     ExportDialog(
@@ -119,6 +135,7 @@ fun EditorContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onExport: () -> Unit,
+    luts: LutController = LutController.None,
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -155,6 +172,9 @@ fun EditorContent(
                 onAction = onAction,
                 onBack = onBack,
                 onExport = onExport,
+                luts = luts,
+                // The colour panel scrolls inside this, so the photo always keeps most of the screen.
+                panelMaxHeight = (maxHeight * 0.42f).coerceAtLeast(200.dp),
             )
         }
     }
@@ -168,10 +188,13 @@ private fun ReadyEditor(
     onAction: (EditAction) -> Unit,
     onBack: () -> Unit,
     onExport: () -> Unit,
+    luts: LutController,
+    panelMaxHeight: Dp,
 ) {
     // Kept as plain ints so they survive rotation without a custom saver.
     var tabIndex by rememberSaveable { mutableIntStateOf(EditorTab.TRANSFORM.ordinal) }
     var kindIndex by rememberSaveable { mutableIntStateOf(AdjustmentKind.EXPOSURE.ordinal) }
+    val colorSelection = rememberColorSelection()
     val tab = EditorTab.entries[tabIndex.coerceIn(0, EditorTab.entries.lastIndex)]
     val kind = AdjustmentKind.entries[kindIndex.coerceIn(0, AdjustmentKind.entries.lastIndex)]
     val cropping = state.document.isCropping
@@ -189,7 +212,10 @@ private fun ReadyEditor(
                     .background(AppColors.Panel),
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    Controls(state, tab, kind, { kindIndex = it.ordinal }, onAction, landscape = true)
+                    Controls(
+                        state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts, onAction,
+                        landscape = true, panelMaxHeight = panelMaxHeight,
+                    )
                 }
                 if (!cropping) {
                     EditorTabs(tab, { tabIndex = it.ordinal })
@@ -206,7 +232,10 @@ private fun ReadyEditor(
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(AppColors.Panel),
             ) {
-                Controls(state, tab, kind, { kindIndex = it.ordinal }, onAction, landscape = false)
+                Controls(
+                    state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts, onAction,
+                    landscape = false, panelMaxHeight = panelMaxHeight,
+                )
                 if (!cropping) {
                     EditorTabs(tab, { tabIndex = it.ordinal })
                 }
@@ -329,9 +358,14 @@ private fun PreviewArea(
                 )
             }
         }
-        if (state.previewWarning) {
+        val banner = when {
+            state.previewWarning -> R.string.adjust_preview_failed
+            state.lutMissing -> R.string.lut_missing
+            else -> null
+        }
+        if (banner != null) {
             Text(
-                text = stringResource(R.string.adjust_preview_failed),
+                text = stringResource(banner),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 textAlign = TextAlign.Center,
@@ -346,7 +380,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST }
+private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR }
 
 @Composable
 private fun Controls(
@@ -354,14 +388,18 @@ private fun Controls(
     tab: EditorTab,
     selectedKind: AdjustmentKind,
     onSelectKind: (AdjustmentKind) -> Unit,
+    colorSelection: ColorSelection,
+    luts: LutController,
     onAction: (EditAction) -> Unit,
     landscape: Boolean,
+    panelMaxHeight: Dp,
 ) {
     val document = state.document
     val draft = document.cropDraft
     val mode = when {
         draft != null -> PanelMode.CROP
         tab == EditorTab.ADJUST -> PanelMode.ADJUST
+        tab == EditorTab.COLOR -> PanelMode.COLOR
         else -> PanelMode.TRANSFORM
     }
     AnimatedContent(
@@ -380,6 +418,14 @@ private fun Controls(
             } else {
                 AdjustmentPanel(document.effectiveAdjustments, selectedKind, onSelectKind, onAction)
             }
+            PanelMode.COLOR -> ColorPanel(
+                grading = document.effectiveGrading,
+                selection = colorSelection,
+                luts = luts,
+                onAction = onAction,
+                landscape = landscape,
+                maxHeight = panelMaxHeight,
+            )
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.editor.EditAction
@@ -176,8 +177,8 @@ private fun ApplyButton(onAction: (EditAction) -> Unit) {
     }
 }
 
-/** The two groups of tools. */
-enum class EditorTab { TRANSFORM, ADJUST }
+/** The groups of tools. The order is the order of the tab buttons. */
+enum class EditorTab { TRANSFORM, ADJUST, COLOR }
 
 @Composable
 fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Modifier = Modifier) {
@@ -196,6 +197,13 @@ fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Mod
             onClick = { onSelect(EditorTab.ADJUST) },
             modifier = Modifier.weight(1f),
         )
+        TabButton(
+            icon = R.drawable.ic_color,
+            label = stringResource(R.string.tab_color),
+            selected = selected == EditorTab.COLOR,
+            onClick = { onSelect(EditorTab.COLOR) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -212,20 +220,25 @@ private fun TabButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(
+    // Icon above the label: three tabs have to fit the 260 dp side panel in landscape.
+    Column(
         modifier = modifier
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
             tint = color,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(22.dp),
         )
-        Spacer(Modifier.width(8.dp))
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = color)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

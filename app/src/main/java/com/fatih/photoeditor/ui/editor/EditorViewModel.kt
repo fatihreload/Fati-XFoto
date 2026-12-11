@@ -14,8 +14,15 @@ import com.fatih.photoeditor.data.EditSessionStore
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.editor.EditorDocument
 import com.fatih.photoeditor.domain.export.ExportSettings
+import com.fatih.photoeditor.data.LutImportResult
+import com.fatih.photoeditor.data.LutInfo
+import com.fatih.photoeditor.data.LutStore
+import com.fatih.photoeditor.domain.adjust.PixelPipeline
+import com.fatih.photoeditor.domain.lut.BuiltInLuts
 import com.fatih.photoeditor.domain.model.Adjustments
+import com.fatih.photoeditor.domain.model.ColorGrading
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.session.EditSession
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.engine.PreviewAdjuster
@@ -59,7 +66,16 @@ sealed interface EditorUiState {
         val display: Bitmap = preview,
         val displayVersion: Int = 0,
         val previewWarning: Boolean = false,
+        /** The look-up table of the edit is gone, so the preview and export skip it. */
+        val lutMissing: Boolean = false,
     ) : EditorUiState
+}
+
+/** Why an import of a look-up table did not work, for a message the user can read. */
+sealed interface LutMessage {
+    data class Invalid(val reason: String) : LutMessage
+    data object Unreadable : LutMessage
+    data object TooLarge : LutMessage
 }
 
 sealed interface ExportUiState {
@@ -75,6 +91,7 @@ class EditorViewModel(
     private val decoder: PhotoDecoder,
     private val exporter: ImageExporter,
     private val sessions: EditSessionStore,
+    private val luts: LutStore,
 ) : ViewModel() {
 
     // Navigation normally hands the argument over already decoded. If a version of the
@@ -94,7 +111,17 @@ class EditorViewModel(
     private val _exportSettings = MutableStateFlow(ExportSettings())
     val exportSettings: StateFlow<ExportSettings> = _exportSettings.asStateFlow()
 
-    private data class RenderRequest(val adjustments: Adjustments, val live: Boolean)
+    private data class RenderRequest(
+        val adjustments: Adjustments,
+        val grading: ColorGrading,
+        val live: Boolean,
+    )
+
+    private val _lutList = MutableStateFlow(lutChoices())
+    val lutList: StateFlow<List<LutInfo>> = _lutList.asStateFlow()
+
+    private val _lutMessage = MutableStateFlow<LutMessage?>(null)
+    val lutMessage: StateFlow<LutMessage?> = _lutMessage.asStateFlow()
 
     private val renderRequests = MutableStateFlow<RenderRequest?>(null)
     private var adjuster: PreviewAdjuster? = null
@@ -142,8 +169,11 @@ class EditorViewModel(
                 adjuster = PreviewAdjuster(result.preview)
                 _state.value = result
                 // A resumed edit comes back with its sliders already set.
-                val saved = result.document.effectiveAdjustments
-                if (!saved.isNone) renderRequests.value = RenderRequest(saved, live = false)
+                val savedAdjustments = result.document.effectiveAdjustments
+                val savedGrading = result.document.effectiveGrading
+                if (!savedAdjustments.isNone || !savedGrading.isNone) {
+                    renderRequests.value = RenderRequest(savedAdjustments, savedGrading, live = false)
+                }
             } else {
                 _state.value = result
             }
@@ -157,39 +187,49 @@ class EditorViewModel(
         _state.value = ready.copy(document = next)
         if (next.state != before.state) persist(ready.info, next.state)
 
-        // Re-render when the sliders moved, or when a drag ended (full quality follows).
+        // Re-render when a control moved, or when a drag ended (full quality follows).
         val adjustments = next.effectiveAdjustments
-        val live = next.adjustDraft != null
-        if (adjustments != before.effectiveAdjustments || live != (before.adjustDraft != null)) {
-            renderRequests.value = RenderRequest(adjustments, live)
+        val grading = next.effectiveGrading
+        val live = next.adjustDraft != null || next.gradeDraft != null
+        val wasLive = before.adjustDraft != null || before.gradeDraft != null
+        if (adjustments != before.effectiveAdjustments ||
+            grading != before.effectiveGrading ||
+            live != wasLive
+        ) {
+            renderRequests.value = RenderRequest(adjustments, grading, live)
         }
     }
 
     private suspend fun renderAdjusted(request: RenderRequest) {
         val ready = _state.value as? EditorUiState.Ready ?: return
         val engine = adjuster ?: return
-        if (request.adjustments.isNone) {
-            publish(ready.preview, warning = false)
-            return
-        }
         try {
+            val selection = request.grading.lut
+            val lut = selection?.let { withContext(Dispatchers.IO) { luts.load(it.id) } }
+            val missing = selection != null && lut == null
+            val pipeline = PixelPipeline(request.adjustments, request.grading, lut)
+            if (pipeline.isIdentity) {
+                publish(ready.preview, warning = false, lutMissing = missing)
+                return
+            }
             val quality = if (request.live) PreviewQuality.LIVE else PreviewQuality.FULL
-            publish(engine.render(request.adjustments, quality), warning = false)
+            publish(engine.render(pipeline, quality), warning = false, lutMissing = missing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
             // Show the untouched picture and say so; the export is unaffected.
-            publish(ready.preview, warning = true)
+            publish(ready.preview, warning = true, lutMissing = false)
         }
     }
 
-    private fun publish(bitmap: Bitmap, warning: Boolean) {
+    private fun publish(bitmap: Bitmap, warning: Boolean, lutMissing: Boolean) {
         _state.update { current ->
             if (current is EditorUiState.Ready) {
                 current.copy(
                     display = bitmap,
                     displayVersion = current.displayVersion + 1,
                     previewWarning = warning,
+                    lutMissing = lutMissing,
                 )
             } else {
                 current
@@ -199,6 +239,46 @@ class EditorViewModel(
         // this far, so the adjuster only ever hears about what the screen really shows.
         adjuster?.markShown(bitmap)
     }
+
+    /** Copies a `.cube` file into the app and reports it through [onImported]; failures go to [lutMessage]. */
+    fun importLut(uri: Uri, onImported: (LutInfo) -> Unit) {
+        viewModelScope.launch {
+            when (val result = luts.import(uri)) {
+                is LutImportResult.Imported -> {
+                    _lutList.value = lutChoices()
+                    _lutMessage.value = null
+                    onImported(result.info)
+                }
+                is LutImportResult.Invalid -> _lutMessage.value = LutMessage.Invalid(result.reason)
+                LutImportResult.Unreadable -> _lutMessage.value = LutMessage.Unreadable
+                LutImportResult.TooLarge -> _lutMessage.value = LutMessage.TooLarge
+            }
+        }
+    }
+
+    /** Uses the look-up table [id] for this edit, keeping the strength already chosen; null removes it. */
+    fun selectLut(id: String?) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val grading = ready.document.effectiveGrading
+        val next = id?.let { LutSelection(it, grading.lut?.strength ?: LutSelection.DEFAULT_STRENGTH) }
+        onAction(EditAction.SetGrading(grading.copy(lut = next)))
+    }
+
+    /** Deletes an imported table; the edit stops using it first so nothing is left pointing at it. */
+    fun removeLut(id: String) {
+        val ready = _state.value as? EditorUiState.Ready
+        val grading = ready?.document?.effectiveGrading
+        if (grading?.lut?.id == id) onAction(EditAction.SetGrading(grading.copy(lut = null)))
+        luts.remove(id)
+        _lutList.value = lutChoices()
+    }
+
+    fun dismissLutMessage() {
+        _lutMessage.value = null
+    }
+
+    private fun lutChoices(): List<LutInfo> =
+        BuiltInLuts.ids.map { LutInfo(it, it, builtIn = true) } + luts.imported()
 
     fun openExport() {
         val ready = _state.value as? EditorUiState.Ready ?: return
@@ -267,6 +347,7 @@ class EditorViewModel(
                     decoder = app.container.photoDecoder,
                     exporter = app.container.imageExporter,
                     sessions = app.container.sessionStore,
+                    luts = app.container.lutStore,
                 )
             }
         }
