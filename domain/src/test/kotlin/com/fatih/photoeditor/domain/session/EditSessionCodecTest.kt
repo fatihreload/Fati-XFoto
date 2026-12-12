@@ -3,6 +3,8 @@ package com.fatih.photoeditor.domain.session
 import com.fatih.photoeditor.domain.model.Adjustments
 import com.fatih.photoeditor.domain.model.CropRect
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.domain.model.Effects
+import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.model.Orientation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -62,15 +64,28 @@ class EditSessionCodecTest {
     }
 
     @Test
-    fun savedTextIsVersionThree() {
+    fun savedTextIsVersionFour() {
         val text = EditStateCodec.encode(EditState(adjustments = Adjustments(exposure = 7)))
         val zeros24 = List(24) { 0 }.joinToString(",")
         val curve = "0:0,1000:1000"
         assertEquals(
-            "v3;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
-                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-",
+            "v4;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;-",
             text,
         )
+    }
+
+    @Test
+    fun versionThreeTextStillReads() {
+        val zeros24 = List(24) { 0 }.joinToString(",")
+        val curve = "0:0,1000:1000"
+        val v3 = "v3;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+            "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;builtin:faded,60"
+        val state = EditStateCodec.decode(v3)
+        assertEquals(7, state?.adjustments?.exposure)
+        assertEquals(LutSelection("builtin:faded", 60), state?.grading?.lut)
+        assertEquals(Effects.None, state?.effects)
+        assertNull(state?.filter)
     }
 
     @Test

@@ -55,6 +55,7 @@ import com.fatih.photoeditor.data.MediaPermissions
 import com.fatih.photoeditor.domain.editor.CropDraft
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.model.AdjustmentKind
+import com.fatih.photoeditor.engine.FilterThumbnails
 import com.fatih.photoeditor.ui.components.IconAction
 import com.fatih.photoeditor.ui.theme.AppColors
 
@@ -68,6 +69,7 @@ fun EditorScreen(
     val settings by viewModel.exportSettings.collectAsStateWithLifecycle()
     val lutChoices by viewModel.lutList.collectAsStateWithLifecycle()
     val lutMessage by viewModel.lutMessage.collectAsStateWithLifecycle()
+    val filterThumbnails by viewModel.filterThumbnails.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val luts = remember(lutChoices, lutMessage, viewModel) {
@@ -104,6 +106,7 @@ fun EditorScreen(
             }
         },
         luts = luts,
+        filterThumbnails = filterThumbnails,
     )
 
     ExportDialog(
@@ -136,6 +139,7 @@ fun EditorContent(
     onRetry: () -> Unit,
     onExport: () -> Unit,
     luts: LutController = LutController.None,
+    filterThumbnails: FilterThumbnails? = null,
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -173,7 +177,8 @@ fun EditorContent(
                 onBack = onBack,
                 onExport = onExport,
                 luts = luts,
-                // The colour panel scrolls inside this, so the photo always keeps most of the screen.
+                filterThumbnails = filterThumbnails,
+                // The colour and effects panels scroll inside this, so the photo always keeps most of the screen.
                 panelMaxHeight = (maxHeight * 0.42f).coerceAtLeast(200.dp),
             )
         }
@@ -189,12 +194,14 @@ private fun ReadyEditor(
     onBack: () -> Unit,
     onExport: () -> Unit,
     luts: LutController,
+    filterThumbnails: FilterThumbnails?,
     panelMaxHeight: Dp,
 ) {
     // Kept as plain ints so they survive rotation without a custom saver.
     var tabIndex by rememberSaveable { mutableIntStateOf(EditorTab.TRANSFORM.ordinal) }
     var kindIndex by rememberSaveable { mutableIntStateOf(AdjustmentKind.EXPOSURE.ordinal) }
     val colorSelection = rememberColorSelection()
+    val effectsSelection = rememberEffectsSelection()
     val tab = EditorTab.entries[tabIndex.coerceIn(0, EditorTab.entries.lastIndex)]
     val kind = AdjustmentKind.entries[kindIndex.coerceIn(0, AdjustmentKind.entries.lastIndex)]
     val cropping = state.document.isCropping
@@ -213,7 +220,8 @@ private fun ReadyEditor(
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Controls(
-                        state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts, onAction,
+                        state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
+                        effectsSelection, filterThumbnails, onAction,
                         landscape = true, panelMaxHeight = panelMaxHeight,
                     )
                 }
@@ -233,7 +241,8 @@ private fun ReadyEditor(
                     .background(AppColors.Panel),
             ) {
                 Controls(
-                    state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts, onAction,
+                    state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
+                    effectsSelection, filterThumbnails, onAction,
                     landscape = false, panelMaxHeight = panelMaxHeight,
                 )
                 if (!cropping) {
@@ -380,7 +389,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR }
+private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS }
 
 @Composable
 private fun Controls(
@@ -390,6 +399,8 @@ private fun Controls(
     onSelectKind: (AdjustmentKind) -> Unit,
     colorSelection: ColorSelection,
     luts: LutController,
+    effectsSelection: EffectsSelection,
+    filterThumbnails: FilterThumbnails?,
     onAction: (EditAction) -> Unit,
     landscape: Boolean,
     panelMaxHeight: Dp,
@@ -400,6 +411,7 @@ private fun Controls(
         draft != null -> PanelMode.CROP
         tab == EditorTab.ADJUST -> PanelMode.ADJUST
         tab == EditorTab.COLOR -> PanelMode.COLOR
+        tab == EditorTab.EFFECTS -> PanelMode.EFFECTS
         else -> PanelMode.TRANSFORM
     }
     AnimatedContent(
@@ -422,6 +434,15 @@ private fun Controls(
                 grading = document.effectiveGrading,
                 selection = colorSelection,
                 luts = luts,
+                onAction = onAction,
+                landscape = landscape,
+                maxHeight = panelMaxHeight,
+            )
+            PanelMode.EFFECTS -> EffectsPanel(
+                effects = document.effectiveEffects,
+                filter = document.effectiveFilter,
+                thumbnails = filterThumbnails,
+                selection = effectsSelection,
                 onAction = onAction,
                 landscape = landscape,
                 maxHeight = panelMaxHeight,

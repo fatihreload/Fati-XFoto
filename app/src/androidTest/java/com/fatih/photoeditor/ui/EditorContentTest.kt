@@ -25,7 +25,9 @@ import androidx.compose.ui.test.height
 import androidx.compose.ui.test.width
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,12 +38,16 @@ import com.fatih.photoeditor.data.LutInfo
 import com.fatih.photoeditor.domain.lut.BuiltInLuts
 import com.fatih.photoeditor.domain.model.AdjustmentKind
 import com.fatih.photoeditor.domain.model.ColorGrading
+import com.fatih.photoeditor.domain.model.EffectKind
+import com.fatih.photoeditor.domain.model.Effects
+import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.domain.model.HslBand
 import com.fatih.photoeditor.domain.model.HslChannel
 import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.model.Wheel
 import com.fatih.photoeditor.domain.model.WheelRange
 import com.fatih.photoeditor.domain.model.Orientation
+import com.fatih.photoeditor.engine.FilterThumbnails
 import com.fatih.photoeditor.engine.SourceInfo
 import com.fatih.photoeditor.ui.editor.EditorContent
 import com.fatih.photoeditor.ui.editor.LutController
@@ -72,6 +78,7 @@ class EditorContentTest {
         warning: Boolean = false,
         lutMissing: Boolean = false,
         luts: LutController = LutController.None,
+        thumbnails: FilterThumbnails? = null,
     ) {
         val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
         val info = SourceInfo(40, 20, Orientation.Identity, "test.jpg")
@@ -97,6 +104,7 @@ class EditorContentTest {
                         onRetry = {},
                         onExport = { exportClicks++ },
                         luts = luts,
+                        filterThumbnails = thumbnails,
                     )
                 }
             }
@@ -538,5 +546,290 @@ class EditorContentTest {
         rule.onNodeWithContentDescription("Reset").assertIsEnabled()
         rule.onNodeWithContentDescription("Reset").performClick()
         assertTrue(latest!!.state.isOriginal)
+    }
+
+    // ---- Stage 4: filters and effects -----------------------------------------------------
+
+    private fun effects(): Effects = latest!!.state.effects
+
+    private fun filter(): FilterSelection? = latest!!.state.filter
+
+    private fun openEffects() {
+        rule.onNodeWithText("Efek").performClick()
+    }
+
+    @Test
+    fun effectsTabOpensOnTheFilterSectionWithNoFilterChosen() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Tanpa filter").assertIsSelected()
+        rule.onNodeWithText("Sinematik").assertIsNotSelected()
+        // No strength control until a filter is chosen.
+        rule.onNodeWithContentDescription("Intensitas filter").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+        // Back to the transform tools.
+        rule.onNodeWithText("Transform").performClick()
+        rule.onNodeWithText("Putar kanan").assertIsEnabled()
+    }
+
+    @Test
+    fun choosingAFilterIsOneUndoStepAndShowsItsStrength() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Sinematik").performClick()
+        assertEquals(FilterSelection("cinematic", 100), filter())
+        rule.onNodeWithText("Sinematik").assertIsSelected()
+        rule.onNodeWithText("Tanpa filter").assertIsNotSelected()
+        rule.onNodeWithContentDescription("Intensitas filter").assertExists()
+        rule.onNodeWithContentDescription("Reset").assertIsEnabled()
+
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertEquals(null, filter())
+        rule.onNodeWithText("Tanpa filter").assertIsSelected()
+        rule.onNodeWithContentDescription("Intensitas filter").assertDoesNotExist()
+    }
+
+    @Test
+    fun theNoFilterCardRemovesTheFilter() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Hangat").performClick()
+        assertEquals("warm", filter()?.id)
+        rule.onNodeWithText("Tanpa filter").performClick()
+        assertEquals(null, filter())
+    }
+
+    @Test
+    fun draggingTheStrengthIsOneUndoStep() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Dingin").performClick()
+        rule.onNodeWithContentDescription("Intensitas filter").performTouchInput { swipeLeft() }
+        assertTrue("strength ${filter()?.strength}", filter()!!.strength < 50)
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertEquals(FilterSelection("cool", 100), filter())
+    }
+
+    @Test
+    fun anotherFilterKeepsTheStrengthAlreadyChosen() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Dingin").performClick()
+        rule.runOnIdle {
+            send(EditAction.FilterStrengthLive(40))
+            send(EditAction.FilterStrengthCommit)
+        }
+        rule.onNodeWithText("Hangat").performClick()
+        assertEquals(FilterSelection("warm", 40), filter())
+    }
+
+    @Test
+    fun theFilterSectionIsMarkedWhenAFilterIsOn() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Filter").assertExists()
+        rule.onNodeWithText("Hangat").performClick()
+        rule.onNodeWithText("Filter •").assertExists()
+    }
+
+    @Test
+    fun draggingADetailSliderEditsTheEffectsAndIsOneUndoStep() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Detail").performClick()
+        rule.onNodeWithText("Atur ulang bagian ini").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Clarity").performTouchInput { swipeRight() }
+        assertTrue("clarity ${effects()[EffectKind.CLARITY]}", effects()[EffectKind.CLARITY] > 50)
+        rule.onNodeWithContentDescription("Undo").assertIsEnabled()
+        rule.onNodeWithText("Atur ulang bagian ini").assertIsEnabled()
+
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertTrue(effects().isNone)
+        rule.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theDetailSectionHasAllFiveSliders() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Detail").performClick()
+        for (name in listOf("Clarity", "Texture", "Dehaze", "Sharpness", "Noise reduction")) {
+            rule.onNodeWithContentDescription(name).assertExists()
+        }
+    }
+
+    @Test
+    fun sharpnessAndNoiseReductionStartAtZeroAndGoUp() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Detail").performClick()
+        rule.onNodeWithContentDescription("Sharpness").performTouchInput { swipeRight() }
+        rule.onNodeWithContentDescription("Noise reduction").performTouchInput { swipeRight() }
+        assertTrue(effects()[EffectKind.SHARPNESS] > 50)
+        assertTrue(effects()[EffectKind.NOISE_REDUCTION] > 50)
+    }
+
+    @Test
+    fun resetOnTheDetailSectionKeepsVignetteAndGrain() {
+        showPortrait()
+        openEffects()
+        rule.runOnIdle {
+            send(
+                EditAction.SetEffects(
+                    Effects.None
+                        .with(EffectKind.CLARITY, 40)
+                        .with(EffectKind.VIGNETTE, -30)
+                        .with(EffectKind.GRAIN, 20),
+                ),
+            )
+        }
+        rule.onNodeWithText("Detail •").performClick()
+        rule.onNodeWithText("Atur ulang bagian ini").performClick()
+        assertEquals(0, effects()[EffectKind.CLARITY])
+        assertEquals(-30, effects()[EffectKind.VIGNETTE])
+        assertEquals(20, effects()[EffectKind.GRAIN])
+    }
+
+    @Test
+    fun theVignetteSectionHasAmountMidpointAndFeather() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Vignette").performClick()
+        rule.onNodeWithContentDescription("Jumlah vignette").assertExists()
+        rule.onNodeWithContentDescription("Titik tengah vignette").assertExists()
+        rule.onNodeWithContentDescription("Kelembutan vignette").assertExists()
+        rule.onNodeWithContentDescription("Jumlah vignette").performTouchInput { swipeLeft() }
+        assertTrue("vignette ${effects()[EffectKind.VIGNETTE]}", effects()[EffectKind.VIGNETTE] < -50)
+    }
+
+    @Test
+    fun resetOnTheVignetteSectionRestoresTheShapeSlidersToTheirStart() {
+        showPortrait()
+        openEffects()
+        rule.runOnIdle {
+            send(
+                EditAction.SetEffects(
+                    Effects.None
+                        .with(EffectKind.VIGNETTE, -60)
+                        .with(EffectKind.VIGNETTE_MIDPOINT, 10)
+                        .with(EffectKind.VIGNETTE_FEATHER, 90)
+                        .with(EffectKind.GRAIN, 20),
+                ),
+            )
+        }
+        rule.onNodeWithText("Vignette •").performClick()
+        rule.onNodeWithText("Atur ulang bagian ini").performClick()
+        assertEquals(0, effects()[EffectKind.VIGNETTE])
+        assertEquals(EffectKind.VIGNETTE_MIDPOINT.default, effects()[EffectKind.VIGNETTE_MIDPOINT])
+        assertEquals(EffectKind.VIGNETTE_FEATHER.default, effects()[EffectKind.VIGNETTE_FEATHER])
+        assertEquals(20, effects()[EffectKind.GRAIN])
+    }
+
+    @Test
+    fun theGrainSectionHasAmountAndSize() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Grain").performClick()
+        rule.onNodeWithContentDescription("Jumlah grain").performTouchInput { swipeRight() }
+        rule.onNodeWithContentDescription("Ukuran grain").assertExists()
+        assertTrue(effects()[EffectKind.GRAIN] > 50)
+    }
+
+    @Test
+    fun anEffectAloneEnablesTheTopBarReset() {
+        showPortrait()
+        rule.onNodeWithContentDescription("Reset").assertIsNotEnabled()
+        rule.runOnIdle { send(EditAction.SetEffects(Effects.None.with(EffectKind.GRAIN, 10))) }
+        rule.onNodeWithContentDescription("Reset").assertIsEnabled()
+        rule.onNodeWithContentDescription("Reset").performClick()
+        assertTrue(latest!!.state.isOriginal)
+    }
+
+    @Test
+    fun effectsTabIsHiddenWhileCropping() {
+        showPortrait()
+        rule.onNodeWithText("Efek").assertExists()
+        rule.onNodeWithText("Crop").performClick()
+        rule.onNodeWithText("Efek").assertDoesNotExist()
+        rule.onNodeWithText("Batal").performClick()
+        rule.onNodeWithText("Efek").assertExists()
+    }
+
+    @Test
+    fun effectEditsAreIgnoredWhileCropping() {
+        showPortrait()
+        rule.onNodeWithText("Crop").performClick()
+        rule.runOnIdle {
+            send(EditAction.SetFilter(FilterSelection("bw", 100)))
+            send(EditAction.EffectLive(EffectKind.CLARITY, 50))
+            send(EditAction.EffectCommit)
+        }
+        rule.waitForIdle()
+        assertEquals(null, filter())
+        assertTrue(effects().isNone)
+    }
+
+    @Test
+    fun allFourTabsFitTheLandscapeSidePanel() {
+        showLandscape()
+        for (name in listOf("Transform", "Sesuaikan", "Warna", "Efek")) rule.onNodeWithText(name).assertExists()
+    }
+
+    @Test
+    fun landscapeEffectsPanelListsFiltersAndSections() {
+        showLandscape()
+        openEffects()
+        rule.onNodeWithText("Tanpa filter").assertExists()
+        rule.onNodeWithText("Makanan").performScrollTo().performClick()
+        assertEquals("food", filter()?.id)
+        rule.onNodeWithContentDescription("Intensitas filter").assertExists()
+        rule.onNodeWithText("Detail").performClick()
+        rule.onNodeWithContentDescription("Clarity").assertExists()
+    }
+
+    @Test
+    fun theFilterStripWorksWithThumbnails() {
+        val edge = 16
+        val small = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888)
+        val thumbnails = FilterThumbnails(
+            small,
+            com.fatih.photoeditor.domain.filter.FilterCatalog.all.associate { it.id to small },
+        )
+        show(width = 360, height = 640, thumbnails = thumbnails)
+        openEffects()
+        rule.onNodeWithText("Sinematik").performClick()
+        assertEquals("cinematic", filter()?.id)
+        rule.onNodeWithText("Sinematik").assertIsSelected()
+    }
+
+    @Test
+    fun aSavedFilterAndEffectsShowWhenTheEditorOpens() {
+        // The same document as after resuming an edit: the cards and sliders show what was saved.
+        val saved = com.fatih.photoeditor.domain.model.EditState(
+            effects = Effects.None.with(EffectKind.TEXTURE, 35),
+            filter = FilterSelection("moody", 70),
+        )
+        val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
+        rule.setContent {
+            PhotoEditorTheme {
+                Box(modifier = Modifier.size(360.dp, 640.dp)) {
+                    EditorContent(
+                        state = EditorUiState.Ready(
+                            preview = bitmap,
+                            info = SourceInfo(40, 20, Orientation.Identity, "test.jpg"),
+                            document = EditorDocument.open(40, 20, saved),
+                        ),
+                        onAction = {},
+                        onBack = {},
+                        onRetry = {},
+                        onExport = {},
+                    )
+                }
+            }
+        }
+        openEffects()
+        rule.onNodeWithText("Moody").assertIsSelected()
+        rule.onNodeWithContentDescription("Intensitas filter").assertExists()
+        rule.onNodeWithText("Detail •").assertExists()
     }
 }

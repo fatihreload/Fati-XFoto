@@ -8,12 +8,74 @@ pernah diubah, semua keputusan edit disimpan sebagai parameter terpisah.
 - Android 8.0+ (API 26), compile SDK 35
 - Build: Gradle Kotlin DSL, APK dibuat oleh GitHub Actions
 
-## Status: Stage 3 (Advanced Color Grading)
+## Status: Stage 4 (Filters and Effects)
 
-Stage 1 (Core Photo Editor) sudah terbukti berhasil di-build. Stage 2 (tab **Sesuaikan**) dan Stage 3 (tab **Warna**)
-sudah selesai dikodekan dan lolos pemeriksaan yang bisa dilakukan tanpa Android SDK (lihat bagian "Yang diverifikasi
-dan yang belum"), tetapi **belum pernah dikompilasi dengan Gradle/AGP sungguhan**. Run GitHub Actions pertama untuk
-kode Stage 2 dan 3 adalah kompilasi nyata pertamanya.
+Stage 1 sampai Stage 3 sudah dibuild, dipasang, dan dijalankan di perangkat oleh pengguna. Stage 4 (tab **Efek**)
+sudah selesai dikodekan dan lolos semua pemeriksaan yang bisa dilakukan tanpa Android SDK (lihat bagian "Yang
+diverifikasi dan yang belum"), tetapi **belum pernah dikompilasi dengan Gradle/AGP sungguhan**. Run GitHub Actions
+pertama untuk kode Stage 4 adalah kompilasi nyata pertamanya.
+
+### Stage 4: Filters and Effects
+
+Tab **Efek** (tab keempat) punya empat bagian: **Filter**, **Detail**, **Vignette**, **Grain**.
+
+**Filter**: 26 filter dalam 11 kelompok sesuai daftar spesifikasi. Filter adalah *tampilan* (penyesuaian + grading +
+efek) yang disimpan sebagai pilihan dan intensitas 0..100; tidak ada piksel foto yang diubah permanen.
+
+| Kelompok | Filter |
+|---|---|
+| Cinematic | Sinematik, Teal Orange |
+| Portrait | Potret, Potret Cerah |
+| Vintage | Vintage, Film Pudar |
+| Film | Film, Film Dingin |
+| Black and White | Hitam Putih, Mono Kontras, Mono Lembut |
+| Landscape | Lanskap, Lanskap Pekat |
+| HDR | HDR, HDR Lembut |
+| Warm | Hangat, Golden Hour |
+| Cool | Dingin, Arktik |
+| Matte | Matte, Matte Hangat |
+| Professional presets | Bersih Pro, Cerah Ringan, Moody, Urban, Makanan |
+
+Semua filter adalah rancangan parametrik sendiri (bukan preset berlisensi dari aplikasi lain) dan hanya memakai
+LUT bawaan yang sudah ada.
+
+**Efek** (slider, semuanya non-destruktif dan bisa dikombinasikan dengan filter):
+
+| Efek | Rentang | Cara kerja |
+|---|---|---|
+| Clarity | -100..100 | Kontras lokal pada nada tengah, dihitung terhadap versi foto yang diburamkan pada grid kecil (maks. 192 sel di sisi panjang). Highlight dan bayangan murni nyaris tidak tersentuh |
+| Texture | -100..100 | Kontras detail halus (radius kecil). Nilai negatif menghaluskan |
+| Dehaze | -100..100 | Positif: estimasi kabut dengan *dark channel prior* dan cahaya atmosfer, lalu kabut dikurangi. Negatif: menambah selubung kabut |
+| Sharpness | 0..100 | Penajaman tepi dengan ambang kecil agar noise halus tidak ikut diperkuat |
+| Noise reduction | 0..100 | Filter sigma yang menjaga tepi (radius 1 px, 2 px untuk foto besar), dijalankan sebelum penyesuaian warna |
+| Vignette | -100..100, plus Titik tengah dan Kelembutan (0..100) | Elips yang mengikuti bingkai hasil crop. Negatif menggelapkan tepi, positif menerangkannya |
+| Grain | 0..100, plus Ukuran (0..100) | Noise nilai yang tetap (foto yang sama selalu memberi grain yang sama), lebih kuat di nada tengah. Ukuran mengikuti ukuran foto |
+
+Urutan per piksel (dijaga sama untuk pratinjau, thumbnail filter, dan export):
+**orientasi dan crop, noise reduction, penyesuaian (Stage 2), grading (Stage 3), filter, texture / sharpness /
+clarity, dehaze, vignette, grain**.
+
+Perilaku yang perlu diketahui:
+
+- **Filter ada di atas edit Anda.** Slider Anda tidak berubah saat filter dipilih; filter ditambahkan sesudahnya.
+  Efek bawaan filter (misalnya clarity pada HDR) dijumlahkan dengan efek Anda, dan slider tetap menampilkan nilai Anda.
+- **Intensitas filter** 0..100. Memilih filter lain mempertahankan intensitas yang sedang dipakai, supaya filter bisa
+  dibandingkan pada intensitas yang sama. Kartu **Tanpa filter** menghapus filter.
+- **Gambar kecil filter** (128 px) menampilkan filter pada foto yang sudah diputar dan di-crop, **tanpa** edit Anda yang lain.
+- **Satu gerakan = satu langkah undo**, termasuk menyeret intensitas filter. "Atur ulang bagian ini" mereset satu
+  bagian (Detail, Vignette, atau Grain); Reset di bilah atas mereset semuanya, termasuk filter.
+- **Efek ditempatkan relatif terhadap hasil crop.** Pratinjau menampilkan seluruh foto dan baru memutar/meng-crop saat
+  digambar, jadi vignette dan grain dihitung memakai bingkai crop yang sama dengan yang akan dihasilkan export.
+  Memutar atau meng-crop hanya memicu render ulang pratinjau bila ada efek yang aktif.
+- **Pratinjau dan export** memakai satu `RenderSpec`. Efek yang membaca piksel tetangga (noise reduction, sharpness,
+  texture) memakai radius yang mengikuti ukuran foto, jadi hasilnya mirip, tetapi pratinjau memakai salinan yang
+  lebih kecil sehingga detail halus **tidak persis sama** dengan export penuh. Saat slider digeser, pratinjau memakai
+  salinan 1024 px lalu menyusul kualitas penuh setelah jari diangkat.
+- **Memori.** Foto diproses per pita baris, satu jalur per inti, tanpa salinan kedua seluruh foto.
+  Clarity dan dehaze hanya menyimpan grid analisis kecil. Bila memori pratinjau habis, foto asli ditampilkan dengan
+  banner; export tetap benar.
+- Sesi edit disimpan dengan **codec v4** (efek dan filter ikut tersimpan); sesi v1, v2, dan v3 tetap terbaca.
+  Id filter yang tidak dikenali (misalnya dari versi lain) diabaikan, bukan membuat aplikasi gagal.
 
 ### Stage 3: Advanced Color Grading
 
@@ -111,7 +173,7 @@ Hal-hal yang sengaja dikerjakan dengan serius:
    ```bash
    git init
    git add .
-   git commit -m "Stage 3"
+   git commit -m "Stage 4"
    git branch -M main
    git remote add origin https://github.com/<akun-anda>/<nama-repo>.git
    git push -u origin main
@@ -140,19 +202,21 @@ Di komputer sendiri: `./gradlew :domain:test` (tanpa Android SDK) atau `./gradle
 
 ```
 domain/        Kotlin murni, tanpa Android. Logika yang diuji paling ketat.
-  model/         EditState, Orientation, CropRect, AspectRatio, Adjustments, ColorGrading
-  adjust/        ToneCurve, AdjustmentPipeline, CurveMath, ColorGradePipeline, PixelPipeline
-                 (piksel ARGB murni, tanpa Android)
+  model/         EditState, Orientation, CropRect, AspectRatio, Adjustments, ColorGrading, Effects, FilterSelection
+  adjust/        ToneCurve, AdjustmentPipeline, CurveMath, ColorGradePipeline, PixelPipeline,
+                 ImagePipeline (efek), Analysis, RenderSpec  (piksel ARGB murni, tanpa Android)
+  filter/        FilterCatalog (26 filter), Look
   lut/           Lut3D, CubeParser (.cube 3D/1D), BuiltInLuts
   history/       History (undo/redo)
-  geometry/      RenderGeometry, CropMath, ViewportMath, ColorWheelMath
+  geometry/      RenderGeometry, CropMath, ViewportMath, ColorWheelMath, FrameInfo
   editor/        EditorDocument + EditAction (reducer murni)
   export/        ExportSettings, MemoryPlanner, ExportFileName
-  session/       EditSession + codec berversi (menulis v3, membaca v1, v2, v3)
+  session/       EditSession + codec berversi (menulis v4, membaca v1, v2, v3, v4)
 app/
   data/          MediaRepository, EditSessionStore, MediaPermissions, LutStore
   engine/        PhotoDecoder, GeometryRenderer, DeviceMemory,
-                 AdjustmentRenderer, PreviewAdjuster            (Image Processing Engine)
+                 AdjustmentRenderer, EffectsRenderer, PreviewAdjuster,
+                 FilterThumbnails                               (Image Processing Engine)
   export/        ImageExporter                                  (Export Engine)
   ui/            Compose: theme, components, navigation, home, gallery, editor
 ```
@@ -162,11 +226,17 @@ Aturan yang dijaga:
 - UI hanya mengirim `EditAction`; `EditorDocument.reduce` menghasilkan state baru. ViewModel tidak berisi logika edit.
 - Geometri (rotasi, flip, crop) dihitung **satu kali** di `RenderGeometry` dan dipakai pratinjau dan export,
   sehingga hasil keduanya identik.
-- Urutan render: foto asli, orientasi (EXIF + pengguna), crop, penyesuaian (Stage 2), color grading (Stage 3).
-  Keduanya bekerja per piksel lewat satu `PixelPipeline`, jadi hasilnya sama sebelum atau sesudah rotate/crop dan
-  pratinjau serta export memakai kode yang persis sama.
-- Kontrol yang sedang digeser disimpan sebagai *draft* di luar riwayat (`AdjustLive` / `GradeLive`); baru saat jari
-  diangkat (`AdjustCommit` / `GradeCommit`) menjadi satu langkah undo. Aksi grading diabaikan saat mode crop.
+- Urutan render: foto asli, orientasi (EXIF + pengguna), crop, lalu pekerjaan piksel: noise reduction, penyesuaian
+  (Stage 2), color grading (Stage 3), filter, texture/sharpness/clarity, dehaze, vignette, grain (Stage 4).
+  Pratinjau, thumbnail filter, dan export semuanya dibuat dari satu `RenderSpec.of(state)`, jadi memakai kode yang
+  persis sama. Langkah yang hanya melihat satu piksel (warna) memberi hasil yang sama sebelum atau sesudah
+  rotate/crop; efek yang bergantung posisi (vignette, grain) dan ukuran (radius) mendapat `FrameInfo` sehingga
+  pratinjau dan export setara.
+- Pemrosesan per pita memberi hasil yang **sama persis** dengan memproses seluruh gambar sekaligus, berapa pun ukuran
+  pita dan jumlah inti. Ini diuji di domain dan pada `EffectsRenderer`.
+- Kontrol yang sedang digeser disimpan sebagai *draft* di luar riwayat (`AdjustLive` / `GradeLive` / `EffectLive` /
+  `FilterStrengthLive`); baru saat jari diangkat (`...Commit`) menjadi satu langkah undo. Aksi penyesuaian, grading,
+  efek, dan filter diabaikan saat mode crop.
 - Stage berikutnya menambah parameter ke `EditState` dan langkah baru di pipeline, bukan mengganti arsitektur.
 - Modul AI (Stage 8) belum ada; folder dan antarmukanya dibuat saat tahap itu dikerjakan.
 
@@ -174,46 +244,58 @@ Aturan yang dijaga:
 
 Diverifikasi di lingkungan pengembangan:
 
-- **177 unit test `:domain`** dijalankan dan lolos: 43 dari Stage 1, 43 dari Stage 2, dan 91 baru dari Stage 3
-  (model grading, kurva monoton tidak pernah terbalik pada kombinasi acak, tiap tahap `ColorGradePipeline`, parser
-  `.cube` 3D/1D beserta pesan galat, LUT bawaan, draft/commit/undo grading, roda warna, codec v3 beserta
-  pembacaan v1 dan v2).
-- Seluruh kode `:app` dan test instrumented (66 test) lolos type-check Kotlin 2.0.21, tetapi terhadap **stub** API
+- **260 unit test `:domain`** dijalankan dan lolos (177 dari Stage 1-3, 83 baru di Stage 4): model efek dan validasinya,
+  katalog filter (semua kelompok ada, id unik, tiap filter berbeda dari foto asli pada intensitas 100, intensitas 0
+  sama dengan tanpa filter, hitam-putih tanpa warna, hangat/dingin ke arah yang benar, matte mengangkat hitam, filter di
+  atas edit pengguna, efek bawaan filter dijumlahkan), `ImagePipeline` (hasil per pita sama persis dengan satu gambar
+  untuk berbagai tinggi pita, sharpness, texture, clarity, noise reduction, dehaze, vignette untuk 8 orientasi dan crop,
+  grain deterministik, alpha tidak berubah pada pengaturan ekstrem, gambar 1x1), draft/commit/undo efek dan filter,
+  `previewKey` dan id LUT, serta codec v4 dengan data rusak.
+- **`EffectsRenderer` dijalankan di JVM** memakai `Bitmap` tiruan yang berperilaku sama untuk `getPixels` / `setPixels`,
+  pada 1, 2, 3, 4, dan 8 inti: render biasa dan in-place memberi hasil yang sama persis dengan memproses seluruh gambar
+  sekaligus, pada 9 ukuran gambar dan 4 jenis pipeline (108 pemeriksaan per konfigurasi). Ini satu-satunya cara
+  memeriksa logika strip dan salinan baris tepi tanpa perangkat.
+- Seluruh kode `:app` dan test instrumented (101 test) lolos type-check Kotlin 2.0.21, tetapi terhadap **stub** API
   Android/Compose yang ditulis tangan, bukan library asli. Artinya kesalahan nama/tipe terdeteksi, tetapi
   ketidakcocokan dengan API asli yang tidak ada di stub tidak. Nama `R.string` dan `R.drawable` dicek terhadap
-  berkas resource sungguhan.
-- Uji kecepatan di JVM desktop (satu thread, 3,1 MP, data acak): penyesuaian 11 slider sekitar 150 ms; tiap bagian
-  grading 12-135 ms; **semua penyesuaian + semua grading + LUT sekaligus sekitar 460 ms**. Pratinjau live memakai
-  salinan 1024 px (sekitar 0,8 MP) dan pita baris paralel, jadi angka per bingkai jauh lebih kecil, tetapi
-  HP sungguhan tidak diukur.
-  Benchmark ini menemukan satu masalah nyata: operator sisa float (`%`) per piksel di tahap HSL membuatnya sekitar
-  7 kali lebih lambat; sudah diganti dengan hitungan yang hasilnya identik.
+  berkas resource sungguhan, dan setiap id filter punya nama (dicek dengan skrip dan dengan `FilterLabelsTest`).
+- Uji kecepatan di JVM desktop (satu thread, 3,1 MP, data acak): tanpa efek 27 ms; noise reduction 209 ms; sharpness
+  140 ms; texture 154 ms; clarity 193 ms; dehaze 208 ms; vignette 97 ms; grain 210 ms; **semua efek sekaligus
+  sekitar 820 ms**. Filter termurah (Matte) sekitar 174 ms dan termahal (Bersih Pro) sekitar 910 ms. Pada HP,
+  `EffectsRenderer` memakai hingga 4 jalur dan pratinjau live memakai salinan 1024 px, tetapi **kecepatan di HP
+  sungguhan tidak diukur**.
+- Pemeriksaan visual semua filter dan efek pada gambar uji sintetis (langit, bukit, kulit, benda merah dan biru, ramp
+  abu-abu). Tidak ada filter yang rusak (tanpa warna meledak, tanpa potongan). Dua hal terlihat: sharpness 100 dan filter
+  Lanskap Pekat memberi halo tipis di tepi yang sangat tajam, dan efek yang kuat seperti Dehaze -80 atau Vignette -80
+  memang tampak ekstrem. Gambar sintetis tidak menggantikan foto sungguhan.
 
 **Belum diverifikasi:**
 
-- Build Gradle/AGP sungguhan untuk Stage 2 dan Stage 3. Lingkungan pengembangan tidak punya akses ke Maven dan
-  Android SDK, jadi run GitHub Actions adalah kompilasi nyata pertama. Bila ada error, kirim log-nya; itu hal yang
-  normal pada proyek sebesar ini.
-- Semua test instrumented (Stage 1, 2, dan 3) belum pernah dijalankan.
-- Gestur kurva dan roda warna, kelancaran slider, kecepatan di HP, dan tampilan di layar sungguhan.
-- Pemilih file `.cube` (dialog sistem) dan impor dari penyedia konten sungguhan. Test `LutStoreTest` memakai URI
-  `file://`.
+- Build Gradle/AGP sungguhan untuk Stage 4. Lingkungan pengembangan tidak punya akses ke Maven dan Android SDK, jadi run
+  GitHub Actions adalah kompilasi nyata pertama. Bila ada error, kirim log-nya.
+- Semua test instrumented Stage 4 (dan test lama) belum dijalankan di sini. Test UI Stage 3 dan sebelumnya hanya
+  terbukti lewat penggunaan manual oleh pengguna.
+- Tampilan tab Efek di layar sungguhan (ukuran kartu filter, scroll, keterbacaan), kecepatan efek di HP, dan penilaian
+  mata terhadap kualitas filter pada foto nyata. Kualitas noise reduction dan dehaze setara aplikasi komersial **tidak**
+  diklaim: noise reduction hanya ringan, dan dehaze memakai estimasi sederhana.
+- Perbedaan halus antara pratinjau dan export pada detail halus (sharpness, texture, grain) karena pratinjau memakai
+  salinan yang lebih kecil.
 
 ## Roadmap
 
 | Stage | Isi |
 |---|---|
 | 1 | Core Photo Editor (selesai, build terbukti berhasil) |
-| 2 | Professional Adjustments: exposure, brightness, contrast, highlights, shadows, whites, blacks, saturation, vibrance, temperature, tint, live preview (kode selesai, menunggu build) |
-| 3 | Advanced Color Grading: HSL, RGB curves, color wheels, color balance, LUT (kode selesai, menunggu build) |
-| 4 | Filters and Effects |
+| 2 | Professional Adjustments: exposure, brightness, contrast, highlights, shadows, whites, blacks, saturation, vibrance, temperature, tint, live preview (selesai, dipasang dan dijalankan pengguna) |
+| 3 | Advanced Color Grading: HSL, RGB curves, color wheels, color balance, LUT (selesai, dipasang dan dijalankan pengguna) |
+| 4 | Filters and Effects: 26 filter, clarity, texture, dehaze, sharpness, noise reduction, vignette, grain (kode selesai, menunggu build) |
 | 5 | Professional Retouch |
 | 6 | Layers and Masking |
 | 7 | Design Tools |
 | 8 | AI Photo Editor (hybrid offline/online, API dapat dikonfigurasi, tanpa API key di APK) |
 | 9 | Advanced Export and Optimization (WebP, resolusi kustom, dan lainnya) |
 
-Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-build dan dicoba. Stage 4 belum dimulai.
+Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-build dan dicoba. Stage 5 belum dimulai.
 
 ## Ikon
 

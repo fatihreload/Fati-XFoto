@@ -13,6 +13,8 @@ import com.fatih.photoeditor.domain.model.Curve
 import com.fatih.photoeditor.domain.model.CurveChannel
 import com.fatih.photoeditor.domain.model.CurvePoint
 import com.fatih.photoeditor.domain.model.Curves
+import com.fatih.photoeditor.domain.model.Effects
+import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.domain.model.HslSettings
 import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.model.Wheel
@@ -28,16 +30,18 @@ data class EditSession(
 
 /**
  * Versioned text form of [EditState], so later stages can add fields safely.
- * v1 (Stage 1) had geometry only and is still read; everything is written as v2.
+ * v1 (Stage 1) had geometry only, v2 added adjustments, v3 colour grading; all are still read and
+ * everything is written as v4 (effects and filter).
  */
 object EditStateCodec {
 
     private const val V1 = "v1"
     private const val V2 = "v2"
     private const val V3 = "v3"
+    private const val V4 = "v4"
 
     fun encode(state: EditState): String = listOf(
-        V3,
+        V4,
         state.orientation.quarterTurns,
         if (state.orientation.mirrored) 1 else 0,
         state.crop.left,
@@ -50,6 +54,8 @@ object EditStateCodec {
         encodeWheels(state.grading.wheels),
         encodeBalance(state.grading.balance),
         state.grading.lut?.let { "${it.id},${it.strength}" } ?: "-",
+        state.effects.values.joinToString(","),
+        state.filter?.let { "${it.id},${it.strength}" } ?: "-",
     ).joinToString(";")
 
     /** Returns null for anything unreadable instead of throwing. */
@@ -59,6 +65,7 @@ object EditStateCodec {
             V1 -> 7
             V2 -> 8
             V3 -> 13
+            V4 -> 15
             else -> return null
         }
         if (parts.size != expectedParts) return null
@@ -72,8 +79,18 @@ object EditStateCodec {
         val crop = CropRect(edges[0], edges[1], edges[2], edges[3])
         if (!crop.isValid) return null
         val adjustments = if (parts[0] == V1) Adjustments.None else decodeAdjustments(parts[7]) ?: return null
-        val grading = if (parts[0] == V3) decodeGrading(parts) ?: return null else ColorGrading.None
-        return EditState(Orientation(turns, mirrored), crop, adjustments, grading)
+        val hasGrading = parts[0] == V3 || parts[0] == V4
+        val grading = if (hasGrading) decodeGrading(parts) ?: return null else ColorGrading.None
+        val effects = if (parts[0] == V4) decodeEffects(parts[13]) ?: return null else Effects.None
+        val filter = if (parts[0] == V4) {
+            when (parts[14]) {
+                "-" -> null
+                else -> decodeFilter(parts[14]) ?: return null
+            }
+        } else {
+            null
+        }
+        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter)
     }
 
     private fun decodeAdjustments(text: String): Adjustments? {
@@ -119,6 +136,18 @@ object EditStateCodec {
         }
         val grading = ColorGrading(HslSettings(hslValues), curves, wheels, balance, lut)
         return grading.takeIf { it.isValid }
+    }
+
+    // ---- Stage 4 -------------------------------------------------------------------
+
+    private fun decodeEffects(text: String): Effects? =
+        Effects.fromValues(text.split(',').map { it.toIntOrNull() ?: return null })
+
+    private fun decodeFilter(text: String): FilterSelection? {
+        val pieces = text.split(',')
+        if (pieces.size != 2) return null
+        val selection = FilterSelection(pieces[0], pieces[1].toIntOrNull() ?: return null)
+        return selection.takeIf { it.isValid }
     }
 
     private fun decodeCurves(text: String): Curves? {

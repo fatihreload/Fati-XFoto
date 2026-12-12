@@ -17,13 +17,15 @@ import com.fatih.photoeditor.domain.export.ExportSettings
 import com.fatih.photoeditor.data.LutImportResult
 import com.fatih.photoeditor.data.LutInfo
 import com.fatih.photoeditor.data.LutStore
-import com.fatih.photoeditor.domain.adjust.PixelPipeline
+import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.domain.lut.BuiltInLuts
-import com.fatih.photoeditor.domain.model.Adjustments
-import com.fatih.photoeditor.domain.model.ColorGrading
+import com.fatih.photoeditor.domain.model.CropRect
 import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.domain.model.LutSelection
+import com.fatih.photoeditor.domain.model.Orientation
 import com.fatih.photoeditor.domain.session.EditSession
+import com.fatih.photoeditor.engine.FilterThumbnailBuilder
+import com.fatih.photoeditor.engine.FilterThumbnails
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.engine.PreviewAdjuster
 import com.fatih.photoeditor.engine.PreviewQuality
@@ -111,11 +113,14 @@ class EditorViewModel(
     private val _exportSettings = MutableStateFlow(ExportSettings())
     val exportSettings: StateFlow<ExportSettings> = _exportSettings.asStateFlow()
 
-    private data class RenderRequest(
-        val adjustments: Adjustments,
-        val grading: ColorGrading,
-        val live: Boolean,
-    )
+    /**
+     * @property key what the preview depends on ([RenderSpec.previewKey]); turning and cropping are
+     * left out while no effect needs them, so they never cause a render
+     * @property live a control is being dragged, so a reduced picture is rendered
+     */
+    private data class RenderRequest(val key: EditState, val live: Boolean)
+
+    private data class ThumbnailRequest(val orientation: Orientation, val crop: CropRect)
 
     private val _lutList = MutableStateFlow(lutChoices())
     val lutList: StateFlow<List<LutInfo>> = _lutList.asStateFlow()
@@ -123,7 +128,13 @@ class EditorViewModel(
     private val _lutMessage = MutableStateFlow<LutMessage?>(null)
     val lutMessage: StateFlow<LutMessage?> = _lutMessage.asStateFlow()
 
+    private val _filterThumbnails = MutableStateFlow<FilterThumbnails?>(null)
+
+    /** Small pictures of every filter on this photo; null until ready, or when memory ran short. */
+    val filterThumbnails: StateFlow<FilterThumbnails?> = _filterThumbnails.asStateFlow()
+
     private val renderRequests = MutableStateFlow<RenderRequest?>(null)
+    private val thumbnailRequests = MutableStateFlow<ThumbnailRequest?>(null)
     private var adjuster: PreviewAdjuster? = null
 
     init {
@@ -133,11 +144,16 @@ class EditorViewModel(
         viewModelScope.launch {
             renderRequests.filterNotNull().collectLatest { renderAdjusted(it) }
         }
+        viewModelScope.launch {
+            thumbnailRequests.filterNotNull().collectLatest { buildThumbnails(it) }
+        }
     }
 
     fun load() {
         adjuster = null
         renderRequests.value = null
+        thumbnailRequests.value = null
+        _filterThumbnails.value = null
         _state.value = EditorUiState.Loading
         viewModelScope.launch {
             val result = try {
@@ -168,12 +184,12 @@ class EditorViewModel(
             if (result is EditorUiState.Ready) {
                 adjuster = PreviewAdjuster(result.preview)
                 _state.value = result
-                // A resumed edit comes back with its sliders already set.
-                val savedAdjustments = result.document.effectiveAdjustments
-                val savedGrading = result.document.effectiveGrading
-                if (!savedAdjustments.isNone || !savedGrading.isNone) {
-                    renderRequests.value = RenderRequest(savedAdjustments, savedGrading, live = false)
+                // A resumed edit comes back with its sliders, effects and filter already set.
+                val saved = result.document.state
+                if (!saved.hasNoPixelEdits) {
+                    renderRequests.value = RenderRequest(RenderSpec.previewKey(saved), live = false)
                 }
+                thumbnailRequests.value = ThumbnailRequest(saved.orientation, saved.crop)
             } else {
                 _state.value = result
             }
@@ -188,15 +204,14 @@ class EditorViewModel(
         if (next.state != before.state) persist(ready.info, next.state)
 
         // Re-render when a control moved, or when a drag ended (full quality follows).
-        val adjustments = next.effectiveAdjustments
-        val grading = next.effectiveGrading
-        val live = next.adjustDraft != null || next.gradeDraft != null
-        val wasLive = before.adjustDraft != null || before.gradeDraft != null
-        if (adjustments != before.effectiveAdjustments ||
-            grading != before.effectiveGrading ||
-            live != wasLive
-        ) {
-            renderRequests.value = RenderRequest(adjustments, grading, live)
+        val key = RenderSpec.previewKey(next.effectiveState)
+        val live = next.isDragging
+        if (key != RenderSpec.previewKey(before.effectiveState) || live != before.isDragging) {
+            renderRequests.value = RenderRequest(key, live)
+        }
+        // The filter pictures show the photo as it is turned and cropped.
+        if (next.state.orientation != before.state.orientation || next.state.crop != before.state.crop) {
+            thumbnailRequests.value = ThumbnailRequest(next.state.orientation, next.state.crop)
         }
     }
 
@@ -204,21 +219,36 @@ class EditorViewModel(
         val ready = _state.value as? EditorUiState.Ready ?: return
         val engine = adjuster ?: return
         try {
-            val selection = request.grading.lut
-            val lut = selection?.let { withContext(Dispatchers.IO) { luts.load(it.id) } }
-            val missing = selection != null && lut == null
-            val pipeline = PixelPipeline(request.adjustments, request.grading, lut)
-            if (pipeline.isIdentity) {
-                publish(ready.preview, warning = false, lutMissing = missing)
+            val ids = RenderSpec.lutIdsOf(request.key)
+            val loaded = withContext(Dispatchers.IO) { ids.associateWith { luts.load(it) } }
+            val spec = RenderSpec.of(request.key) { loaded[it] }
+            if (spec.isIdentity) {
+                publish(ready.preview, warning = false, lutMissing = spec.lutMissing)
                 return
             }
             val quality = if (request.live) PreviewQuality.LIVE else PreviewQuality.FULL
-            publish(engine.render(pipeline, quality), warning = false, lutMissing = missing)
+            publish(engine.render(spec, quality), warning = false, lutMissing = spec.lutMissing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
             // Show the untouched picture and say so; the export is unaffected.
             publish(ready.preview, warning = true, lutMissing = false)
+        }
+    }
+
+    private suspend fun buildThumbnails(request: ThumbnailRequest) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        try {
+            _filterThumbnails.value = withContext(Dispatchers.Default) {
+                FilterThumbnailBuilder.build(ready.preview, request.orientation, request.crop) { luts.load(it) }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: OutOfMemoryError) {
+            // The strip then shows names only; choosing a filter still works.
+            _filterThumbnails.value = null
+        } catch (_: RuntimeException) {
+            _filterThumbnails.value = null
         }
     }
 

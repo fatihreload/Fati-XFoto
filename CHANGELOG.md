@@ -1,5 +1,56 @@
 # Changelog
 
+## Stage 4 - Filters and Effects (0.4.0)
+
+### Ditambahkan
+- Tab **Efek** di editor (tab keempat) dengan empat bagian:
+  - **Filter**: 26 filter dalam 11 kelompok (Cinematic, Portrait, Vintage, Film, Black and White, Landscape, HDR,
+    Warm, Cool, Matte, Professional presets), gambar kecil tiap filter pada foto Anda, kartu "Tanpa filter", dan
+    slider intensitas 0..100.
+  - **Detail**: Clarity, Texture, Dehaze (-100..100), Sharpness, Noise reduction (0..100).
+  - **Vignette**: jumlah (-100..100), titik tengah, kelembutan.
+  - **Grain**: jumlah dan ukuran.
+- Tombol "Atur ulang bagian ini" untuk Detail, Vignette, dan Grain (satu langkah undo). Menyeret slider efek atau
+  intensitas filter adalah satu langkah undo.
+- `ImagePipeline`: noise reduction, penyesuaian, grading, filter, texture/sharpness/clarity, dehaze, vignette, grain
+  dalam satu jalur. Efek yang membaca piksel tetangga diproses per pita dengan baris tambahan (halo); hasilnya sama
+  persis dengan memproses seluruh gambar sekaligus, berapa pun ukuran pita.
+- `RenderSpec`: satu deskripsi yang dipakai pratinjau, thumbnail filter, dan export. Filter dipasang di atas edit pengguna.
+- `FrameInfo`: vignette dan grain memakai bingkai hasil crop, jadi pratinjau (yang baru memutar dan meng-crop saat
+  digambar) dan export setara.
+- `EffectsRenderer`: render per strip multi-inti yang aman untuk penulisan ke bitmap yang sama (baris tepi disalin
+  sebelum ada yang menulis, dan baris asli pita sebelumnya dibawa ke pita berikutnya).
+- `FilterThumbnails`: gambar kecil 128 px untuk strip filter; dibuat ulang saat foto diputar atau di-crop.
+- Ikon tab Efek (`ic_effects`) dan nama Indonesia untuk 26 filter.
+
+### Diubah
+- Format sesi edit menjadi **v4** (efek dan filter disimpan); sesi v1, v2, dan v3 tetap terbaca.
+- Memutar atau meng-crop hanya memicu render ulang pratinjau bila ada efek yang aktif (efek bergantung pada bingkai).
+- Export memakai `RenderSpec` dan `EffectsRenderer`; perkiraan memori menghitung efek dan filter sebagai edit piksel.
+- Tombol Reset di bilah atas juga aktif bila hanya efek atau filter yang diubah.
+- Tombol tab kini empat; teks langkah export menjadi "Menerapkan penyesuaian dan efek...".
+- `ImagePipeline.color` dan `PixelPipeline(next = ...)` ditambahkan; tanda tangan Stage 2 dan 3 tetap ada.
+- Versi aplikasi 0.4.0 (`versionCode` 4).
+
+### Pengujian
+- 260 unit test `:domain` (83 baru), termasuk invarian "per pita = seluruh gambar" untuk semua efek.
+- `EffectsRenderer` dijalankan di JVM dengan Bitmap tiruan pada 1, 2, 3, 4, dan 8 inti: render dan in-place sama persis
+  dengan pemrosesan penuh pada 9 ukuran gambar dan 4 jenis pipeline.
+- 35 test instrumented baru (total 101): 19 test UI tab Efek, 4 test `EffectsRendererTest`, 4 test efek/filter di
+  `PreviewAdjusterTest`, 5 test `FilterThumbnailsTest`, dan 2 test `FilterLabelsTest`. Belum dijalankan (lihat di bawah).
+- Benchmark dan pemeriksaan visual semua filter dan efek pada gambar sintetis.
+
+### Batasan yang diketahui
+- Build Gradle/AGP dan test instrumented Stage 4 belum dijalankan di lingkungan pengembangan (tidak ada akses
+  Maven/SDK). Stage 1 sampai 3 sudah dipasang dan dijalankan oleh pengguna.
+- Kecepatan efek di HP dan tampilan tab Efek di layar sungguhan belum dicoba. Di JVM desktop satu thread, semua efek
+  sekaligus pada 3,1 MP sekitar 820 ms dan filter termahal sekitar 910 ms.
+- Gambar kecil filter menunjukkan filter pada foto tanpa edit Anda yang lain.
+- Pratinjau memakai salinan foto yang lebih kecil, jadi detail halus (sharpness, texture, grain) tidak persis sama dengan
+  export penuh. Noise reduction hanya ringan dan dehaze memakai estimasi sederhana.
+- Sharpness tinggi dan beberapa filter kuat memberi halo tipis pada tepi yang sangat tajam.
+- Fitur "Selective Color" dan tool retouch belum ada (Stage 5).
+
 ## Stage 3 - Advanced Color Grading (0.3.0)
 
 ### Ditambahkan

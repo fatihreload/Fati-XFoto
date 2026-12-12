@@ -178,7 +178,7 @@ private fun ApplyButton(onAction: (EditAction) -> Unit) {
 }
 
 /** The groups of tools. The order is the order of the tab buttons. */
-enum class EditorTab { TRANSFORM, ADJUST, COLOR }
+enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS }
 
 @Composable
 fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Modifier = Modifier) {
@@ -204,6 +204,13 @@ fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Mod
             onClick = { onSelect(EditorTab.COLOR) },
             modifier = Modifier.weight(1f),
         )
+        TabButton(
+            icon = R.drawable.ic_effects,
+            label = stringResource(R.string.tab_effects),
+            selected = selected == EditorTab.EFFECTS,
+            onClick = { onSelect(EditorTab.EFFECTS) },
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -220,7 +227,7 @@ private fun TabButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // Icon above the label: three tabs have to fit the 260 dp side panel in landscape.
+    // Icon above the label: four tabs have to fit the 260 dp side panel in landscape.
     Column(
         modifier = modifier
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)

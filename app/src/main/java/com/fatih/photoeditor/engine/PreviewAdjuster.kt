@@ -2,6 +2,7 @@ package com.fatih.photoeditor.engine
 
 import android.graphics.Bitmap
 import com.fatih.photoeditor.domain.adjust.PixelPipeline
+import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.domain.model.Adjustments
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -39,18 +40,33 @@ class PreviewAdjuster(private val source: Bitmap) {
 
     /** Renders one picture at a time; a newer request cancels and replaces an older one. */
     suspend fun render(pipeline: PixelPipeline, quality: PreviewQuality): Bitmap =
-        lock.withLock {
-            // Scaling the proxy and allocating bitmaps are not work for the main thread.
-            withContext(Dispatchers.Default) {
-                val (input, buffers) = when (quality) {
-                    PreviewQuality.LIVE -> liveSource to liveBuffers
-                    PreviewQuality.FULL -> source to fullBuffers
-                }
-                val target = buffers.next(input.width, input.height)
-                AdjustmentRenderer.render(input, target, pipeline)
-                target
-            }
+        renderWith(quality) { input, target -> AdjustmentRenderer.render(input, target, pipeline) }
+
+    /**
+     * Renders every pixel edit of [spec]. The preview is the whole upright photo, so effects are
+     * placed relative to where the crop will be; the reduced copy has the same proportions, so the
+     * same description fits both sizes.
+     */
+    suspend fun render(spec: RenderSpec, quality: PreviewQuality): Bitmap =
+        renderWith(quality) { input, target ->
+            EffectsRenderer.render(input, target, spec.forWholePhoto(input.width, input.height))
         }
+
+    private suspend fun renderWith(
+        quality: PreviewQuality,
+        draw: suspend (input: Bitmap, target: Bitmap) -> Unit,
+    ): Bitmap = lock.withLock {
+        // Scaling the proxy and allocating bitmaps are not work for the main thread.
+        withContext(Dispatchers.Default) {
+            val (input, buffers) = when (quality) {
+                PreviewQuality.LIVE -> liveSource to liveBuffers
+                PreviewQuality.FULL -> source to fullBuffers
+            }
+            val target = buffers.next(input.width, input.height)
+            draw(input, target)
+            target
+        }
+    }
 
     /**
      * Call once [bitmap] is what the screen draws. The next render then writes into the

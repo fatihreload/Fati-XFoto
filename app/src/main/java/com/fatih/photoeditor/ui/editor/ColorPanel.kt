@@ -420,13 +420,13 @@ private fun LutSection(grading: ColorGrading, luts: LutController, onAction: (Ed
 // ---- shared pieces -------------------------------------------------------------------------
 
 @Composable
-private fun <T> ChipRow(items: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> ChipRow(items: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     ChipRowBy(items, { it == selected }, label, onSelect)
 }
 
 /** Like [ChipRow], but several chips or none can count as selected. */
 @Composable
-private fun <T> ChipRowBy(
+internal fun <T> ChipRowBy(
     items: List<T>,
     isSelected: (T) -> Boolean,
     label: @Composable (T) -> String,
@@ -443,7 +443,7 @@ private fun <T> ChipRowBy(
 }
 
 @Composable
-private fun GradeSlider(
+internal fun GradeSlider(
     label: String,
     description: String,
     value: Int,
@@ -478,12 +478,12 @@ private fun GradeSlider(
 }
 
 @Composable
-private fun ResetButton(enabled: Boolean, onClick: () -> Unit) {
+internal fun ResetButton(enabled: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick, enabled = enabled) { Text(stringResource(R.string.color_reset_section)) }
 }
 
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) {
+internal fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
@@ -492,7 +492,7 @@ private fun Hint(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-private fun signed(value: Int): String = when {
+internal fun signed(value: Int): String = when {
     value == 0 -> "0"
     value > 0 -> "+$value"
     else -> value.toString()

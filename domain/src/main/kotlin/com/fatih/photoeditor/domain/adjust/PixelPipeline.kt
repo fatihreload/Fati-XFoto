@@ -15,15 +15,18 @@ class PixelPipeline(
     adjustments: Adjustments = Adjustments.None,
     grading: ColorGrading = ColorGrading.None,
     lut: Lut3D? = null,
+    /** Runs on the result of this one: the chosen filter sits on top of the person's own edits. */
+    private val next: PixelPipeline? = null,
 ) {
     private val adjust = AdjustmentPipeline(adjustments)
     private val grade = ColorGradePipeline(grading, lut)
 
-    val isIdentity: Boolean get() = adjust.isIdentity && grade.isIdentity
+    val isIdentity: Boolean get() = adjust.isIdentity && grade.isIdentity && (next?.isIdentity ?: true)
 
     /** Processes [count] pixels from [offset], in place. Safe to call from several threads. */
     fun process(pixels: IntArray, offset: Int = 0, count: Int = pixels.size - offset) {
         adjust.process(pixels, offset, count)
         grade.process(pixels, offset, count)
+        next?.process(pixels, offset, count)
     }
 }

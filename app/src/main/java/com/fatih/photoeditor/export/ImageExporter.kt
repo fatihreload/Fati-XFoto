@@ -17,8 +17,8 @@ import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.geometry.RenderPlan
 import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.data.LutStore
-import com.fatih.photoeditor.domain.adjust.PixelPipeline
-import com.fatih.photoeditor.engine.AdjustmentRenderer
+import com.fatih.photoeditor.domain.adjust.RenderSpec
+import com.fatih.photoeditor.engine.EffectsRenderer
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.GeometryRenderer
 import com.fatih.photoeditor.engine.PhotoDecoder
@@ -111,7 +111,7 @@ class ImageExporter(
 
     private fun sampleFor(info: SourceInfo, state: EditState, plan: RenderPlan): Int {
         val needsCopy = !info.exifOrientation.then(state.orientation).isIdentity ||
-            !(state.adjustments.isNone && state.grading.isNone)
+            !state.hasNoPixelEdits
         return MemoryPlanner.exportSampleSize(
             width = plan.sourceRect.width,
             height = plan.sourceRect.height,
@@ -155,11 +155,12 @@ class ImageExporter(
                 decoded.recycle()
             }
         }
-        val pipeline = pipelineFor(state)
-        if (pipeline.isIdentity) return geometric
+        val spec = specFor(state)
+        if (spec.isIdentity) return geometric
 
-        // Colour edits act on each pixel alone, so they are applied after turning and
-        // cropping (fewer pixels) with an identical result, and in place when possible.
+        // The picture is turned and cropped first (fewer pixels), then every pixel edit is applied
+        // to the finished picture, in place when possible. Effects that depend on position, such as
+        // the vignette, are described relative to this finished picture.
         onStep(ExportStep.ADJUSTING)
         val target = if (geometric.isMutable) {
             geometric
@@ -169,19 +170,18 @@ class ImageExporter(
             geometric.recycle()
             copy
         }
-        AdjustmentRenderer.applyInPlace(target, pipeline)
+        EffectsRenderer.applyInPlace(target, spec.forFinishedPicture(target.width, target.height))
         return target
     }
 
     /**
-     * The same pipeline the preview runs. A look-up table that is no longer there is skipped
+     * The same description the preview renders. A look-up table that is no longer there is skipped
      * here exactly as in the preview, where the editor says so.
      */
-    private suspend fun pipelineFor(state: EditState): PixelPipeline {
-        val lut = state.grading.lut?.let { selection ->
-            withContext(Dispatchers.IO) { luts.load(selection.id) }
-        }
-        return PixelPipeline(state.adjustments, state.grading, lut)
+    private suspend fun specFor(state: EditState): RenderSpec {
+        val ids = RenderSpec.lutIdsOf(state)
+        val loaded = withContext(Dispatchers.IO) { ids.associateWith { luts.load(it) } }
+        return RenderSpec.of(state) { loaded[it] }
     }
 
     private fun save(
