@@ -16,14 +16,18 @@ import com.fatih.photoeditor.domain.export.MemoryPlanner
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.geometry.RenderPlan
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.domain.retouch.RetouchRenderer
 import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.domain.adjust.RenderSpec
+import com.fatih.photoeditor.engine.BitmapSurface
 import com.fatih.photoeditor.engine.EffectsRenderer
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.GeometryRenderer
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.engine.SourceInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -34,7 +38,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class ExportStep { DECODING, RENDERING, ADJUSTING, SAVING }
+enum class ExportStep { DECODING, RETOUCHING, RENDERING, ADJUSTING, SAVING }
 
 /** Size the export will have; [reducedForMemory] means the device cannot do full size. */
 data class ExportSize(val width: Int, val height: Int, val reducedForMemory: Boolean)
@@ -110,17 +114,55 @@ class ImageExporter(
         )
 
     private fun sampleFor(info: SourceInfo, state: EditState, plan: RenderPlan): Int {
-        val needsCopy = !info.exifOrientation.then(state.orientation).isIdentity ||
+        val retouched = !state.retouch.isNone
+        val needsCopy = retouched ||
+            !info.exifOrientation.then(state.orientation).isIdentity ||
             !state.hasNoPixelEdits
+        // Retouching is placed on the whole photo, so the whole photo has to fit, not only the crop.
+        val width = if (retouched) info.rawWidth else plan.sourceRect.width
+        val height = if (retouched) info.rawHeight else plan.sourceRect.height
         return MemoryPlanner.exportSampleSize(
-            width = plan.sourceRect.width,
-            height = plan.sourceRect.height,
+            width = width,
+            height = height,
             bitmapCopies = if (needsCopy) 2 else 1,
             budgetBytes = memory.exportBudgetBytes(),
         )
     }
 
     private suspend fun renderOutput(
+        uri: Uri,
+        info: SourceInfo,
+        state: EditState,
+        settings: ExportSettings,
+        sample: Int,
+        onStep: (ExportStep) -> Unit,
+    ): Bitmap {
+        val geometric = if (state.retouch.isNone) {
+            renderTurned(uri, info, state, settings, sample, onStep)
+        } else {
+            renderRetouched(uri, info, state, settings, sample, onStep)
+        }
+        val spec = specFor(state)
+        if (spec.isIdentity) return geometric
+
+        // The picture is turned and cropped first (fewer pixels), then every pixel edit is applied
+        // to the finished picture, in place when possible. Effects that depend on position, such as
+        // the vignette, are described relative to this finished picture.
+        onStep(ExportStep.ADJUSTING)
+        val target = if (geometric.isMutable) {
+            geometric
+        } else {
+            val copy = geometric.copy(Bitmap.Config.ARGB_8888, true)
+                ?: throw OutOfMemoryError("Cannot copy the bitmap")
+            geometric.recycle()
+            copy
+        }
+        EffectsRenderer.applyInPlace(target, spec.forFinishedPicture(target.width, target.height))
+        return target
+    }
+
+    /** Without retouching: only the cropped part is decoded when the file allows it, then turned. */
+    private fun renderTurned(
         uri: Uri,
         info: SourceInfo,
         state: EditState,
@@ -146,7 +188,7 @@ class ImageExporter(
         onStep(ExportStep.RENDERING)
         // JPEG has no transparency: put transparent areas on white, not black.
         val flatten = settings.format == ExportFormat.JPEG && decoded.hasAlpha()
-        val geometric = if (remaining.isOriginal && !flatten) {
+        return if (remaining.isOriginal && !flatten) {
             decoded
         } else {
             try {
@@ -155,23 +197,54 @@ class ImageExporter(
                 decoded.recycle()
             }
         }
-        val spec = specFor(state)
-        if (spec.isIdentity) return geometric
+    }
 
-        // The picture is turned and cropped first (fewer pixels), then every pixel edit is applied
-        // to the finished picture, in place when possible. Effects that depend on position, such as
-        // the vignette, are described relative to this finished picture.
-        onStep(ExportStep.ADJUSTING)
-        val target = if (geometric.isMutable) {
-            geometric
+    /**
+     * With retouching: the whole photo is decoded and made upright (the camera's rotation only, the same
+     * photo the editor shows), the brush strokes are painted onto it in place, and only then the
+     * person's own turning and cropping are applied. At most two copies of the picture exist at once.
+     */
+    private suspend fun renderRetouched(
+        uri: Uri,
+        info: SourceInfo,
+        state: EditState,
+        settings: ExportSettings,
+        sample: Int,
+        onStep: (ExportStep) -> Unit,
+    ): Bitmap {
+        val decoded = decoder.decodeFull(uri, sample, mutable = true)
+        var upright = if (info.exifOrientation.isIdentity) {
+            decoded
         } else {
-            val copy = geometric.copy(Bitmap.Config.ARGB_8888, true)
-                ?: throw OutOfMemoryError("Cannot copy the bitmap")
-            geometric.recycle()
-            copy
+            try {
+                GeometryRenderer.render(decoded, EditState(info.exifOrientation))
+            } finally {
+                decoded.recycle()
+            }
         }
-        EffectsRenderer.applyInPlace(target, spec.forFinishedPicture(target.width, target.height))
-        return target
+        if (!upright.isMutable) {
+            val copy = upright.copy(Bitmap.Config.ARGB_8888, true)
+                ?: throw OutOfMemoryError("Cannot copy the bitmap")
+            upright.recycle()
+            upright = copy
+        }
+
+        onStep(ExportStep.RETOUCHING)
+        val job = currentCoroutineContext()[Job]
+        RetouchRenderer.apply(BitmapSurface(upright), state.retouch, checkCancelled = { job?.ensureActive() })
+
+        onStep(ExportStep.RENDERING)
+        val remaining = EditState(state.orientation, state.crop)
+        val flatten = settings.format == ExportFormat.JPEG && upright.hasAlpha()
+        return if (remaining.isOriginal && !flatten) {
+            upright
+        } else {
+            try {
+                GeometryRenderer.render(upright, remaining, if (flatten) Color.WHITE else null)
+            } finally {
+                upright.recycle()
+            }
+        }
     }
 
     /**

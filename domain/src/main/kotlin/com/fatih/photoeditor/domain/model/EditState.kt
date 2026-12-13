@@ -2,13 +2,14 @@ package com.fatih.photoeditor.domain.model
 
 /**
  * Every editing decision, stored apart from the source file (non-destructive editing).
- * Render order: source -> [orientation] -> [crop] -> noise reduction -> [adjustments] ->
- * [grading] -> [filter] -> clarity / texture / sharpness / dehaze -> vignette -> grain.
+ * Render order: source -> [retouch] (on the upright photo) -> [orientation] -> [crop] -> noise
+ * reduction -> [adjustments] -> [grading] -> [filter] -> clarity / texture / sharpness / dehaze ->
+ * vignette -> grain.
  * Adjustments, grading and the filter act on each pixel on its own, so they give the same result
  * before or after turning and cropping. Effects look at neighbouring pixels or at the position
  * inside the finished frame, so they are always calculated for the cropped, turned picture.
  *
- * Later stages add retouching, layers and so on here.
+ * Later stages add layers and so on here.
  */
 data class EditState(
     val orientation: Orientation = Orientation.Identity,
@@ -17,13 +18,14 @@ data class EditState(
     val grading: ColorGrading = ColorGrading.None,
     val effects: Effects = Effects.None,
     val filter: FilterSelection? = null,
+    val retouch: Retouch = Retouch.None,
 ) {
     val isOriginal: Boolean
         get() = orientation.isIdentity && crop.isFull && hasNoPixelEdits
 
-    /** Nothing here changes a pixel: no adjustments, grading, effects or filter (turning and cropping aside). */
+    /** Nothing here changes a pixel: no retouching, adjustments, grading, effects or filter (turning and cropping aside). */
     val hasNoPixelEdits: Boolean
-        get() = adjustments.isNone && grading.isNone && effects.isNone && filter == null
+        get() = adjustments.isNone && grading.isNone && effects.isNone && filter == null && retouch.isNone
 
     fun rotateLeft(): EditState = reoriented(Orientation.RotateLeft)
     fun rotateRight(): EditState = reoriented(Orientation.RotateRight)

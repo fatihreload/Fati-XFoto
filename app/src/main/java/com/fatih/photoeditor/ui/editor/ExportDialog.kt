@@ -166,7 +166,8 @@ private fun ExportOptions(
 private fun ExportProgress(step: ExportStep) {
     val (label, target) = when (step) {
         ExportStep.DECODING -> R.string.export_step_decoding to 0.2f
-        ExportStep.RENDERING -> R.string.export_step_rendering to 0.45f
+        ExportStep.RETOUCHING -> R.string.export_step_retouching to 0.35f
+        ExportStep.RENDERING -> R.string.export_step_rendering to 0.5f
         ExportStep.ADJUSTING -> R.string.export_step_adjusting to 0.7f
         ExportStep.SAVING -> R.string.export_step_saving to 0.9f
     }

@@ -1,5 +1,59 @@
 # Changelog
 
+## Stage 5 - Professional Retouch (0.5.0)
+
+### Ditambahkan
+- Tab **Retus** di editor (tab kelima) dengan sepuluh alat sesuai bagian F spesifikasi: Haluskan kulit, Jerawat, Noda,
+  Kerutan, Gigi, Mata, Wajah, Clone, Healing, dan Hapus objek. Kuas dilukis dengan satu jari; dua jari untuk zoom dan
+  geser. Ukuran kuas 0,5 sampai 10 persen sisi panjang, kekuatan 5 sampai 100, petunjuk singkat untuk tiap alat, jumlah
+  langkah, dan tombol "Hapus semua retus".
+- Clone dan Healing: "Pilih sumber", ketuk, lalu gosok tujuan; sumber bergerak bersama kuas. Noda dan Hapus objek
+  mencari sumber sendiri di kulit atau latar bersih di dekatnya (`HealSourceFinder`).
+- Wajah: tombol "Cari wajah dan retus" memakai `android.media.FaceDetector`, lalu menghaluskan kulit, melembutkan kerutan,
+  dan meratakan warna di dalam elips tiap wajah (sampai 6 wajah). Bila tidak ada wajah, aplikasi memberi tahu.
+- Mesin retus di `:domain` (tanpa Android): `PixelSurface`, `RetouchRenderer`, `StrokeChunker`, `StrokeSimplifier`,
+  `HealSourceFinder`, dan alat-alatnya (`SkinTools`, `DetailTools`, `AcneTool`, `PatchTools`). Goresan dipotong menjadi
+  bagian kecil dan Wajah dikerjakan per pita, jadi tidak ada salinan foto penuh tambahan.
+- `Retouch` / `RetouchOp` / `RetouchTool` / `FaceRegion` di `EditState`; aksi `AddRetouch` dan `ResetRetouch`.
+  Satu goresan satu langkah undo; batas 120 goresan dan 4000 titik dengan pesan, bukan error.
+- `NormalizedGeometry`: memetakan titik antara foto yang sudah diputar pengguna dan foto tegak, supaya goresan tidak
+  bergeser saat foto diputar, dibalik, atau di-crop sesudahnya.
+- `BitmapSurface`, `RetouchPreview` (salinan hasil retus untuk pratinjau; goresan baru hanya dilukis di atas salinan,
+  undo dan reset membangun ulang dari foto asli), dan `FaceFinder`.
+- Ikon tab Retus (`ic_retouch`), sekitar 40 string Indonesia, dan langkah export "Menerapkan retus...".
+- `docs/stage5/`: contoh hasil pada potret sintetis, termasuk dua batasan Hapus objek.
+
+### Diubah
+- Format sesi edit menjadi **v5** (retus disimpan); sesi v1 sampai v4 tetap terbaca.
+- Urutan render: foto asli, **retus (pada foto tegak)**, orientasi, crop, lalu pekerjaan piksel Stage 2 sampai 4.
+  Pratinjau dan export memakai urutan yang sama; `RenderSpec.previewKey` tetap menjadi kunci render ulang dan kini
+  menyertakan retus.
+- Export dengan retus mendecode foto penuh yang bisa ditulis (`decodeFull(mutable = true)`), menerapkan retus, lalu
+  melanjutkan orientasi, crop, dan pekerjaan piksel. Perkiraan memori memakai ukuran asli bila ada retus; jalur turun
+  resolusi bila memori tidak cukup tetap berlaku.
+- Baris tab kini digerakkan data dan bisa digulir ke samping bila lima tab tidak muat (panel samping lanskap 260 dp).
+- Tombol Reset di bilah atas juga aktif bila hanya retus yang diubah. Aksi retus diabaikan saat mode crop.
+- Teks petunjuk Hapus objek dan Wajah diperjelas setelah pemeriksaan visual (kuas harus menutup seluruh objek; Wajah
+  tidak menghapus jerawat).
+- Versi aplikasi 0.5.0 (`versionCode` 5).
+
+### Pengujian
+- 376 unit test `:domain` (116 baru), dikompilasi dengan `-Werror`: model dan validasi, reducer, codec v5 dan pembacaan
+  v4, geometri, tiap alat, pemotongan dan penyederhanaan goresan, pencarian sumber, Wajah per pita sama dengan
+  tanpa pita, dan kesetaraan hasil pada dua resolusi.
+- Uji mutasi: tes kesetaraan resolusi menangkap radius penghalusan yang dipaksa menjadi 2 piksel, tetapi tidak
+  menangkap 6 piksel (sekitar 1,5 kali). Ia hanya menjaga dari ketergantungan ukuran yang besar.
+- 33 test instrumented baru (total 134): 20 test UI tab Retus (panel, slider, goresan pada kanvas, sumber Clone/Healing,
+  tombol Wajah, hapus semua, dialog pesan, tab saat crop, lanskap), 5 `BitmapSurfaceTest`, dan 7 `RetouchPreviewTest`;
+  satu test jumlah tab diganti dua test (potret dan lanskap). Belum dijalankan (lihat README).
+- Benchmark JVM pada 3,1 MP: setiap alat di bawah 0,6 detik per goresan (terlama Wajah, 556 ms). Kecepatan di HP
+  tidak diukur.
+- Pemeriksaan visual kesepuluh alat pada potret sintetis (lihat `docs/stage5/`). Menemukan dua batasan Hapus objek
+  yang kini dicatat di README.
+
+### Belum diverifikasi
+- Kompilasi Gradle/AGP sungguhan, semua test instrumented, kualitas pada wajah dan foto sungguhan, dan kinerja di HP.
+
 ## Stage 4 - Filters and Effects (0.4.0)
 
 ### Ditambahkan

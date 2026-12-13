@@ -12,6 +12,8 @@ import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.domain.model.EffectKind
 import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.model.FilterSelection
+import com.fatih.photoeditor.domain.model.Retouch
+import com.fatih.photoeditor.domain.model.RetouchOp
 
 /** A crop being edited but not yet applied. */
 data class CropDraft(val rect: CropRect, val aspect: AspectRatio = AspectRatio.FREE)
@@ -85,6 +87,15 @@ sealed interface EditAction {
     /** The strength slider of the chosen filter is being dragged; see [EffectLive]. */
     data class FilterStrengthLive(val strength: Int) : EditAction
     data object FilterStrengthCommit : EditAction
+
+    /**
+     * Stage 5: one finished retouching step (a stroke, a tap, the faces found) as one undo step.
+     * Ignored when the limits of [Retouch] are reached; check [Retouch.canAdd] to tell the person.
+     */
+    data class AddRetouch(val op: RetouchOp) : EditAction
+
+    /** All retouching removed as one undo step; everything else is kept. */
+    data object ResetRetouch : EditAction
 }
 
 /** The complete editing session for one photo, as an immutable value. */
@@ -177,6 +188,10 @@ data class EditorDocument(
                 this
             }
         EditAction.FilterStrengthCommit -> commitFilterStrength()
+        is EditAction.AddRetouch ->
+            if (state.retouch.canAdd(action.op)) commit(state.copy(retouch = state.retouch.plus(action.op))) else this
+        EditAction.ResetRetouch ->
+            if (state.retouch.isNone) this else commit(state.copy(retouch = Retouch.None))
         is EditAction.SelectAspect,
         is EditAction.DragCrop,
         EditAction.ResetCrop,
@@ -232,6 +247,8 @@ data class EditorDocument(
             is EditAction.SetFilter,
             is EditAction.FilterStrengthLive,
             EditAction.FilterStrengthCommit,
+            is EditAction.AddRetouch,
+            EditAction.ResetRetouch,
             -> this
         }
 

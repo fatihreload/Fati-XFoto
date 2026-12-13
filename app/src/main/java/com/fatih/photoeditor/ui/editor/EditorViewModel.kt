@@ -20,15 +20,24 @@ import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.domain.lut.BuiltInLuts
 import com.fatih.photoeditor.domain.model.CropRect
+import com.fatih.photoeditor.domain.geometry.NormalizedGeometry
 import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.model.Orientation
+import com.fatih.photoeditor.domain.model.RetouchOp
+import com.fatih.photoeditor.domain.model.RetouchPoint
+import com.fatih.photoeditor.domain.model.RetouchTool
+import com.fatih.photoeditor.domain.retouch.HealSourceFinder
+import com.fatih.photoeditor.domain.retouch.StrokeSimplifier
 import com.fatih.photoeditor.domain.session.EditSession
+import com.fatih.photoeditor.engine.BitmapSurface
+import com.fatih.photoeditor.engine.FaceFinder
 import com.fatih.photoeditor.engine.FilterThumbnailBuilder
 import com.fatih.photoeditor.engine.FilterThumbnails
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.engine.PreviewAdjuster
 import com.fatih.photoeditor.engine.PreviewQuality
+import com.fatih.photoeditor.engine.RetouchPreview
 import com.fatih.photoeditor.engine.SourceInfo
 import com.fatih.photoeditor.engine.UnsupportedImageException
 import com.fatih.photoeditor.export.ExportOutOfMemoryException
@@ -45,6 +54,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -78,6 +89,21 @@ sealed interface LutMessage {
     data class Invalid(val reason: String) : LutMessage
     data object Unreadable : LutMessage
     data object TooLarge : LutMessage
+}
+
+/** Something the retouching has to tell the person, for a message they can read. */
+sealed interface RetouchMessage {
+    /** No face was found; the detector only finds fairly clear, roughly frontal faces. */
+    data object NoFaceFound : RetouchMessage
+
+    /** The edit already holds as many brush strokes as it can keep. */
+    data object LimitReached : RetouchMessage
+
+    /** The source of a copy was the same place as where it is painted. */
+    data object SameSpot : RetouchMessage
+
+    /** The picture could not be retouched because the phone ran out of memory. */
+    data object OutOfMemory : RetouchMessage
 }
 
 sealed interface ExportUiState {
@@ -133,9 +159,22 @@ class EditorViewModel(
     /** Small pictures of every filter on this photo; null until ready, or when memory ran short. */
     val filterThumbnails: StateFlow<FilterThumbnails?> = _filterThumbnails.asStateFlow()
 
+    private val _retouchMessage = MutableStateFlow<RetouchMessage?>(null)
+    val retouchMessage: StateFlow<RetouchMessage?> = _retouchMessage.asStateFlow()
+
+    private val _retouchBusy = MutableStateFlow(false)
+
+    /** A stroke or the face search is being worked out. */
+    val retouchBusy: StateFlow<Boolean> = _retouchBusy.asStateFlow()
+
     private val renderRequests = MutableStateFlow<RenderRequest?>(null)
     private val thumbnailRequests = MutableStateFlow<ThumbnailRequest?>(null)
     private var adjuster: PreviewAdjuster? = null
+    private var adjusterSource: Bitmap? = null
+    private var retouchPreview: RetouchPreview? = null
+
+    /** Strokes are handled one after the other, so they land in the edit in the order they were drawn. */
+    private val strokeLock = Mutex()
 
     init {
         load()
@@ -151,6 +190,8 @@ class EditorViewModel(
 
     fun load() {
         adjuster = null
+        adjusterSource = null
+        retouchPreview = null
         renderRequests.value = null
         thumbnailRequests.value = null
         _filterThumbnails.value = null
@@ -182,7 +223,7 @@ class EditorViewModel(
                 EditorUiState.Failed(LoadFailure.UNSUPPORTED)
             }
             if (result is EditorUiState.Ready) {
-                adjuster = PreviewAdjuster(result.preview)
+                retouchPreview = RetouchPreview(result.preview)
                 _state.value = result
                 // A resumed edit comes back with its sliders, effects and filter already set.
                 val saved = result.document.state
@@ -217,22 +258,34 @@ class EditorViewModel(
 
     private suspend fun renderAdjusted(request: RenderRequest) {
         val ready = _state.value as? EditorUiState.Ready ?: return
-        val engine = adjuster ?: return
+        val retouched = retouchPreview ?: return
         try {
+            // The photo with the brush strokes painted in; every other edit is applied on top of it.
+            val source = retouched.bitmapFor(request.key.retouch)
             val ids = RenderSpec.lutIdsOf(request.key)
             val loaded = withContext(Dispatchers.IO) { ids.associateWith { luts.load(it) } }
             val spec = RenderSpec.of(request.key) { loaded[it] }
             if (spec.isIdentity) {
-                publish(ready.preview, warning = false, lutMissing = spec.lutMissing)
+                publish(source, warning = false, lutMissing = spec.lutMissing)
                 return
             }
             val quality = if (request.live) PreviewQuality.LIVE else PreviewQuality.FULL
-            publish(engine.render(spec, quality), warning = false, lutMissing = spec.lutMissing)
+            publish(adjusterFor(source).render(spec, quality), warning = false, lutMissing = spec.lutMissing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
             // Show the untouched picture and say so; the export is unaffected.
             publish(ready.preview, warning = true, lutMissing = false)
+        }
+    }
+
+    /** One adjuster per picture it works on: the original preview, or the current retouched copy. */
+    private fun adjusterFor(source: Bitmap): PreviewAdjuster {
+        val current = adjuster
+        if (current != null && adjusterSource === source) return current
+        return PreviewAdjuster(source).also {
+            adjuster = it
+            adjusterSource = source
         }
     }
 
@@ -268,6 +321,117 @@ class EditorViewModel(
         // No suspension point between the render and here: a cancelled render never gets
         // this far, so the adjuster only ever hears about what the screen really shows.
         adjuster?.markShown(bitmap)
+    }
+
+    // ---- retouching -----------------------------------------------------------------------
+
+    /**
+     * Adds a brush stroke. [points] and [sourcePoint] are fractions of the picture as the person sees it
+     * (turned, whole); they are saved relative to the upright photo, so turning the photo later does not
+     * move the retouching. [sourcePoint] is where the copy comes from for the first point of the stroke
+     * (clone stamp and healing brush); the blemish remover and the eraser look for their own.
+     */
+    fun onRetouchStroke(
+        tool: RetouchTool,
+        points: List<RetouchPoint>,
+        radius: Float,
+        strength: Int,
+        sourcePoint: RetouchPoint? = null,
+    ) {
+        if (_state.value !is EditorUiState.Ready || tool == RetouchTool.FACE || points.isEmpty()) return
+        viewModelScope.launch {
+            strokeLock.withLock {
+                _retouchBusy.value = true
+                try {
+                    addStroke(tool, points, radius, strength, sourcePoint)
+                } finally {
+                    _retouchBusy.value = false
+                }
+            }
+        }
+    }
+
+    private suspend fun addStroke(
+        tool: RetouchTool,
+        points: List<RetouchPoint>,
+        radius: Float,
+        strength: Int,
+        sourcePoint: RetouchPoint?,
+    ) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val orientation = ready.document.state.orientation
+        val width = ready.preview.width
+        val height = ready.preview.height
+        val upright = points.map { NormalizedGeometry.toUpright(orientation, it.x, it.y) }
+        val line = StrokeSimplifier.simplify(upright, radius, width, height)
+        if (line.isEmpty()) return
+
+        val offset: RetouchPoint? = when {
+            !tool.usesSource -> null
+            sourcePoint != null -> {
+                val from = NormalizedGeometry.toUpright(orientation, sourcePoint.x, sourcePoint.y)
+                RetouchPoint(from.x - line[0].x, from.y - line[0].y)
+            }
+            else -> {
+                val base = retouchPreview?.latest ?: ready.preview
+                try {
+                    withContext(Dispatchers.Default) {
+                        HealSourceFinder.find(BitmapSurface(base), line, radius)
+                    }
+                } catch (_: OutOfMemoryError) {
+                    _retouchMessage.value = RetouchMessage.OutOfMemory
+                    return
+                }
+            }
+        }
+        val op = try {
+            RetouchOp.create(tool, line, radius, strength, offset?.x ?: 0f, offset?.y ?: 0f)
+        } catch (_: IllegalArgumentException) {
+            // A copy from the very spot it paints on has nothing to copy.
+            _retouchMessage.value = RetouchMessage.SameSpot
+            return
+        }
+        addRetouch(op)
+    }
+
+    /** Looks for faces and retouches every one found with the face pass at [strength]. */
+    fun onRetouchFaces(strength: Int) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        viewModelScope.launch {
+            strokeLock.withLock {
+                _retouchBusy.value = true
+                try {
+                    val faces = try {
+                        withContext(Dispatchers.Default) { FaceFinder.find(ready.preview) }
+                    } catch (_: OutOfMemoryError) {
+                        _retouchMessage.value = RetouchMessage.OutOfMemory
+                        return@withLock
+                    } catch (_: RuntimeException) {
+                        emptyList()
+                    }
+                    if (faces.isEmpty()) {
+                        _retouchMessage.value = RetouchMessage.NoFaceFound
+                    } else {
+                        addRetouch(RetouchOp.create(RetouchTool.FACE, emptyList(), FACE_OP_RADIUS, strength, faces = faces))
+                    }
+                } finally {
+                    _retouchBusy.value = false
+                }
+            }
+        }
+    }
+
+    private fun addRetouch(op: RetouchOp) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        if (!ready.document.state.retouch.canAdd(op)) {
+            _retouchMessage.value = RetouchMessage.LimitReached
+            return
+        }
+        onAction(EditAction.AddRetouch(op))
+    }
+
+    fun dismissRetouchMessage() {
+        _retouchMessage.value = null
     }
 
     /** Copies a `.cube` file into the app and reports it through [onImported]; failures go to [lutMessage]. */
@@ -368,6 +532,9 @@ class EditorViewModel(
 
     companion object {
         const val URI_ARGUMENT = "uri"
+
+        /** The face pass has no brush; a step still carries a valid radius. */
+        private const val FACE_OP_RADIUS = 0.05f
 
         val Factory = viewModelFactory {
             initializer {

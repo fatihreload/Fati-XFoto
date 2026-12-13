@@ -89,6 +89,7 @@
     <string name="adjust_reset_all">Atur ulang semua</string>
     <string name="adjust_reset_one">Atur ulang %1$s</string>
     <string name="adjust_preview_failed">Memori tidak cukup untuk pratinjau penyesuaian. Hasil export tetap benar.</string>
+    <string name="export_step_retouching">Menerapkan retus…</string>
     <string name="export_step_adjusting">Menerapkan penyesuaian dan efek…</string>
 
     <!-- Stage 3: colour grading -->
@@ -200,4 +201,45 @@
     <string name="filter_moody">Moody</string>
     <string name="filter_urban">Urban</string>
     <string name="filter_food">Makanan</string>
+
+    <!-- Stage 5: Retus -->
+    <string name="tab_retouch">Retus</string>
+    <string name="retouch_tool_smooth">Haluskan kulit</string>
+    <string name="retouch_tool_acne">Jerawat</string>
+    <string name="retouch_tool_blemish">Noda</string>
+    <string name="retouch_tool_wrinkle">Kerutan</string>
+    <string name="retouch_tool_teeth">Gigi</string>
+    <string name="retouch_tool_eyes">Mata</string>
+    <string name="retouch_tool_face">Wajah</string>
+    <string name="retouch_tool_clone">Clone</string>
+    <string name="retouch_tool_heal">Healing</string>
+    <string name="retouch_tool_eraser">Hapus objek</string>
+    <string name="retouch_hint_smooth">Gosok kulit untuk memperhalusnya. Tepi tajam seperti alis dan rambut tetap terjaga.</string>
+    <string name="retouch_hint_acne">Gosok area pipi atau dahi. Bintik merah kecil dideteksi dan ditutup dengan kulit di sekitarnya; area merah yang luas dibiarkan.</string>
+    <string name="retouch_hint_blemish">Ketuk atau gosok pada noda. Penggantinya dicari otomatis di kulit bersih di dekatnya.</string>
+    <string name="retouch_hint_wrinkle">Gosok pada garis halus. Hanya garis gelap yang tipis dilembutkan.</string>
+    <string name="retouch_hint_teeth">Gosok pada gigi. Hanya warna kekuningan yang diputihkan; bibir dan kulit tidak berubah.</string>
+    <string name="retouch_hint_eyes">Gosok pada mata untuk menajamkan iris, mencerahkan, dan memutihkan bagian putih mata.</string>
+    <string name="retouch_hint_face">Cari wajah di foto, lalu haluskan kulit, lembutkan kerutan, dan ratakan warna di dalam wajah. Jerawat tidak dihapus; pakai alat Jerawat.</string>
+    <string name="retouch_hint_clone">Pilih sumber, lalu gosok area tujuan. Piksel disalin apa adanya dari sumber.</string>
+    <string name="retouch_hint_heal">Pilih sumber, lalu gosok area tujuan. Tekstur disalin, warna dan terangnya disesuaikan dengan sekitarnya.</string>
+    <string name="retouch_hint_eraser">Gosok sampai seluruh objek tertutup; tepi kuas memudar, jadi bagian di tepi bisa tersisa. Latar di dekatnya disalin untuk menutupinya.</string>
+    <string name="retouch_size">Ukuran kuas</string>
+    <string name="retouch_size_description">Ukuran kuas retus</string>
+    <string name="retouch_strength">Kekuatan</string>
+    <string name="retouch_strength_description">Kekuatan retus</string>
+    <string name="retouch_pick_source">Pilih sumber</string>
+    <string name="retouch_choosing_source">Ketuk bagian foto yang ingin disalin…</string>
+    <string name="retouch_source_missing">Belum ada sumber. Pilih sumber dulu.</string>
+    <string name="retouch_source_ready">Sumber dipilih. Gosok area tujuan.</string>
+    <string name="retouch_detect_faces">Cari wajah dan retus</string>
+    <string name="retouch_working">Memproses…</string>
+    <string name="retouch_steps">Retus: %1$d langkah</string>
+    <string name="retouch_steps_none">Belum ada retus</string>
+    <string name="retouch_clear">Hapus semua retus</string>
+    <string name="retouch_canvas_description">Kanvas retus. Gosok dengan satu jari untuk melukis. Cubit dengan dua jari untuk zoom dan geser.</string>
+    <string name="retouch_no_face">Tidak ada wajah yang ditemukan. Pendeteksi bawaan Android hanya mengenali wajah yang cukup jelas dan menghadap ke depan. Coba alat Haluskan kulit dengan kuas.</string>
+    <string name="retouch_limit">Retus sudah mencapai batas langkah. Batalkan beberapa langkah atau hapus semua retus.</string>
+    <string name="retouch_same_spot">Sumber dan tujuan sama persis, tidak ada yang bisa disalin. Pilih sumber di tempat lain.</string>
+    <string name="retouch_out_of_memory">Memori tidak cukup untuk retus ini. Coba zoom lebih dekat atau tutup aplikasi lain.</string>
 </resources>

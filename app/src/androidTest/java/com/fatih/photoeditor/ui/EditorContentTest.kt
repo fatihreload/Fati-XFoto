@@ -28,6 +28,10 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -47,10 +51,17 @@ import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.model.Wheel
 import com.fatih.photoeditor.domain.model.WheelRange
 import com.fatih.photoeditor.domain.model.Orientation
+import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.domain.model.Retouch
+import com.fatih.photoeditor.domain.model.RetouchOp
+import com.fatih.photoeditor.domain.model.RetouchPoint
+import com.fatih.photoeditor.domain.model.RetouchTool
 import com.fatih.photoeditor.engine.FilterThumbnails
 import com.fatih.photoeditor.engine.SourceInfo
 import com.fatih.photoeditor.ui.editor.EditorContent
 import com.fatih.photoeditor.ui.editor.LutController
+import com.fatih.photoeditor.ui.editor.RetouchController
+import com.fatih.photoeditor.ui.editor.RetouchMessage
 import com.fatih.photoeditor.ui.editor.EditorUiState
 import com.fatih.photoeditor.ui.theme.PhotoEditorTheme
 import org.junit.Assert.assertEquals
@@ -66,6 +77,9 @@ class EditorContentTest {
     private var exportClicks = 0
     private var latest: EditorDocument? = null
     private var send: (EditAction) -> Unit = {}
+
+    /** What the Retus tab talks to; a test sets it before [show] or swaps it while the editor is up. */
+    private var retouchController by mutableStateOf(RetouchController.None)
 
     /**
      * [width] x [height] in dp fixes the layout (portrait or landscape) whatever the
@@ -105,6 +119,7 @@ class EditorContentTest {
                         onExport = { exportClicks++ },
                         luts = luts,
                         filterThumbnails = thumbnails,
+                        retouch = retouchController,
                     )
                 }
             }
@@ -769,10 +784,18 @@ class EditorContentTest {
         assertTrue(effects().isNone)
     }
 
+    private val allTabs = listOf("Transform", "Sesuaikan", "Warna", "Efek", "Retus")
+
     @Test
-    fun allFourTabsFitTheLandscapeSidePanel() {
+    fun allFiveTabsExistInThePortraitPanel() {
+        showPortrait()
+        for (name in allTabs) rule.onNodeWithText(name).assertExists()
+    }
+
+    @Test
+    fun allFiveTabsExistInTheLandscapeSidePanel() {
         showLandscape()
-        for (name in listOf("Transform", "Sesuaikan", "Warna", "Efek")) rule.onNodeWithText(name).assertExists()
+        for (name in allTabs) rule.onNodeWithText(name).assertExists()
     }
 
     @Test
@@ -831,5 +854,353 @@ class EditorContentTest {
         rule.onNodeWithText("Moody").assertIsSelected()
         rule.onNodeWithContentDescription("Intensitas filter").assertExists()
         rule.onNodeWithText("Detail •").assertExists()
+    }
+
+    // ---- Stage 5: retouching --------------------------------------------------------------
+
+    private class RecordedStroke(
+        val tool: RetouchTool,
+        val points: List<RetouchPoint>,
+        val radius: Float,
+        val strength: Int,
+        val source: RetouchPoint?,
+    )
+
+    private val strokes = mutableListOf<RecordedStroke>()
+    private val faceRequests = mutableListOf<Int>()
+
+    /** A controller that writes down what the editor asks of it; dismissing its message removes it. */
+    private fun recording(busy: Boolean = false, message: RetouchMessage? = null): RetouchController = RetouchController(
+        busy = busy,
+        message = message,
+        onStroke = { tool, points, radius, strength, source ->
+            strokes += RecordedStroke(tool, points, radius, strength, source)
+        },
+        onFaces = { faceRequests += it },
+        onDismissMessage = { retouchController = recording(busy) },
+    )
+
+    private fun retouchOf(): Retouch = latest!!.state.retouch
+
+    private fun string(id: Int): String =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
+    private fun brush(tool: RetouchTool = RetouchTool.SMOOTH) = RetouchOp.create(
+        tool = tool,
+        points = listOf(RetouchPoint(0.3f, 0.3f), RetouchPoint(0.4f, 0.35f)),
+        radius = 0.03f,
+        strength = 60,
+    )
+
+    /** In the narrow landscape side panel the fifth tab starts out of sight and has to be scrolled to. */
+    private fun openRetouch(scrollToTab: Boolean = false) {
+        val tab = rule.onNodeWithText("Retus")
+        if (scrollToTab) tab.performScrollTo()
+        tab.performClick()
+    }
+
+    /** The tools sit in a sideways list; the one wanted may not be on the screen yet. */
+    private fun pickRetouchTool(name: String) {
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
+        rule.onNodeWithText(name).performClick()
+    }
+
+    private val canvasDescription get() = string(R.string.retouch_canvas_description)
+
+    @Test
+    fun retouchTabOpensOnSmoothSkinWithNothingToClear() {
+        showPortrait()
+        openRetouch()
+        rule.onNodeWithText("Haluskan kulit").assertExists()
+        rule.onNodeWithText(string(R.string.retouch_hint_smooth)).assertExists()
+        rule.onNodeWithContentDescription("Ukuran kuas retus").assertExists()
+        rule.onNodeWithContentDescription("Kekuatan retus").assertExists()
+        rule.onNodeWithText("Belum ada retus").assertExists()
+        rule.onNodeWithText("Hapus semua retus").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Reset").assertIsNotEnabled()
+        // Back to the transform tools.
+        rule.onNodeWithText("Transform").performClick()
+        rule.onNodeWithText("Putar kanan").assertIsEnabled()
+    }
+
+    @Test
+    fun retouchTabOpensInTheLandscapeSidePanel() {
+        showLandscape()
+        openRetouch(scrollToTab = true)
+        rule.onNodeWithText("Haluskan kulit").assertExists()
+        rule.onNodeWithContentDescription("Kekuatan retus").assertExists()
+    }
+
+    @Test
+    fun theCanvasTakesBrushStrokesOnlyWhileTheRetouchTabIsOpen() {
+        showPortrait()
+        rule.onNodeWithContentDescription(canvasDescription).assertDoesNotExist()
+        openRetouch()
+        rule.onNodeWithContentDescription(canvasDescription).assertExists()
+        rule.onNodeWithText("Efek").performClick()
+        rule.onNodeWithContentDescription(canvasDescription).assertDoesNotExist()
+    }
+
+    @Test
+    fun choosingAToolShowsItsHintAndItsOwnDefaults() {
+        showPortrait()
+        openRetouch()
+        rule.onNodeWithText("4.0%").assertExists()
+        rule.onNodeWithText("60").assertExists()
+
+        rule.onNodeWithText("Jerawat").performClick()
+        rule.onNodeWithText(string(R.string.retouch_hint_acne)).assertExists()
+        rule.onNodeWithText(string(R.string.retouch_hint_smooth)).assertDoesNotExist()
+        rule.onNodeWithText("80").assertExists()
+
+        rule.onNodeWithText("Noda").performClick()
+        rule.onNodeWithText(string(R.string.retouch_hint_blemish)).assertExists()
+        rule.onNodeWithText("1.5%").assertExists()
+        rule.onNodeWithText("100").assertExists()
+    }
+
+    @Test
+    fun everyToolCanBePickedAndShowsItsHint() {
+        showPortrait()
+        openRetouch()
+        val tools = listOf(
+            "Haluskan kulit" to R.string.retouch_hint_smooth,
+            "Jerawat" to R.string.retouch_hint_acne,
+            "Noda" to R.string.retouch_hint_blemish,
+            "Kerutan" to R.string.retouch_hint_wrinkle,
+            "Gigi" to R.string.retouch_hint_teeth,
+            "Mata" to R.string.retouch_hint_eyes,
+            "Wajah" to R.string.retouch_hint_face,
+            "Clone" to R.string.retouch_hint_clone,
+            "Healing" to R.string.retouch_hint_heal,
+            "Hapus objek" to R.string.retouch_hint_eraser,
+        )
+        assertEquals(RetouchTool.entries.size, tools.size)
+        for ((name, hint) in tools) {
+            pickRetouchTool(name)
+            rule.onNodeWithText(string(hint)).assertExists()
+        }
+    }
+
+    @Test
+    fun theBrushAndStrengthSlidersMoveTheirValues() {
+        showPortrait()
+        openRetouch()
+        rule.onNodeWithContentDescription("Ukuran kuas retus").performTouchInput { swipeRight() }
+        rule.onNodeWithText("4.0%").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Kekuatan retus").performTouchInput { swipeLeft() }
+        rule.onNodeWithText("60").assertDoesNotExist()
+        // Moving a brush slider is not an edit of the photo.
+        rule.onNodeWithContentDescription("Undo").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aSwipeOnTheCanvasReportsAStrokeWithTheChosenBrush() {
+        retouchController = recording()
+        showPortrait()
+        openRetouch()
+        rule.onNodeWithContentDescription(canvasDescription).performTouchInput {
+            swipe(Offset(width * 0.3f, height * 0.5f), Offset(width * 0.7f, height * 0.5f))
+        }
+        rule.waitForIdle()
+        assertEquals(1, strokes.size)
+        val stroke = strokes.single()
+        assertEquals(RetouchTool.SMOOTH, stroke.tool)
+        assertEquals(60, stroke.strength)
+        assertEquals(0.04f, stroke.radius, 1e-6f)
+        assertEquals(null, stroke.source)
+        assertTrue("points ${stroke.points.size}", stroke.points.size >= 2)
+        assertEquals(0.3f, stroke.points.first().x, 0.06f)
+        assertEquals(0.7f, stroke.points.last().x, 0.06f)
+        assertEquals(0.5f, stroke.points.first().y, 0.06f)
+    }
+
+    @Test
+    fun theFaceToolReportsNoStrokeFromTheCanvas() {
+        retouchController = recording()
+        showPortrait()
+        openRetouch()
+        pickRetouchTool("Wajah")
+        rule.onNodeWithContentDescription(canvasDescription).performTouchInput {
+            swipe(Offset(width * 0.3f, height * 0.5f), Offset(width * 0.7f, height * 0.5f))
+        }
+        rule.waitForIdle()
+        assertTrue(strokes.isEmpty())
+    }
+
+    @Test
+    fun theFaceToolHasNoBrushSizeAndAsksForFacesWithTheStrength() {
+        retouchController = recording()
+        showPortrait()
+        openRetouch()
+        pickRetouchTool("Wajah")
+        rule.onNodeWithContentDescription("Ukuran kuas retus").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Kekuatan retus").assertExists()
+        rule.onNodeWithText("Cari wajah dan retus").assertIsEnabled().performClick()
+        assertEquals(listOf(60), faceRequests)
+    }
+
+    @Test
+    fun theFaceButtonWaitsWhileTheEditorIsBusy() {
+        retouchController = recording(busy = true)
+        showPortrait()
+        openRetouch()
+        rule.onNodeWithText("Memproses…").assertExists()
+        pickRetouchTool("Wajah")
+        rule.onNodeWithText("Cari wajah dan retus").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aCopyToolNeedsASourceBeforeItPaints() {
+        retouchController = recording()
+        showPortrait()
+        openRetouch()
+        pickRetouchTool("Clone")
+        rule.onNodeWithText("Pilih sumber").assertExists()
+        rule.onNodeWithContentDescription(canvasDescription).performTouchInput {
+            swipe(Offset(width * 0.6f, height * 0.5f), Offset(width * 0.8f, height * 0.5f))
+        }
+        rule.waitForIdle()
+        assertTrue(strokes.isEmpty())
+        rule.onNodeWithText(string(R.string.retouch_source_missing)).assertExists()
+    }
+
+    @Test
+    fun aPickedSourceIsUsedByTheNextStroke() {
+        retouchController = recording()
+        showPortrait()
+        openRetouch()
+        pickRetouchTool("Healing")
+        rule.onNodeWithText("Pilih sumber").performClick()
+        rule.onNodeWithText(string(R.string.retouch_choosing_source)).assertExists()
+        // The tap only picks the source; nothing is painted.
+        rule.onNodeWithContentDescription(canvasDescription).performTouchInput {
+            click(Offset(width * 0.2f, height * 0.5f))
+        }
+        rule.waitForIdle()
+        assertTrue(strokes.isEmpty())
+        rule.onNodeWithText(string(R.string.retouch_source_ready)).assertExists()
+
+        rule.onNodeWithContentDescription(canvasDescription).performTouchInput {
+            swipe(Offset(width * 0.6f, height * 0.5f), Offset(width * 0.8f, height * 0.5f))
+        }
+        rule.waitForIdle()
+        val stroke = strokes.single()
+        assertEquals(RetouchTool.HEAL, stroke.tool)
+        val source = stroke.source!!
+        // The source lies where the tap was, relative to where the stroke began.
+        assertEquals(0.2f, source.x, 0.06f)
+        assertEquals(0.5f, source.y, 0.06f)
+    }
+
+    @Test
+    fun clearingAllRetouchIsOneUndoStep() {
+        showPortrait()
+        rule.runOnIdle { send(EditAction.AddRetouch(brush())) }
+        openRetouch()
+        rule.onNodeWithText("Retus: 1 langkah").assertExists()
+        rule.onNodeWithContentDescription("Reset").assertIsEnabled()
+        rule.onNodeWithText("Hapus semua retus").assertIsEnabled().performClick()
+        assertTrue(retouchOf().isNone)
+        rule.onNodeWithText("Belum ada retus").assertExists()
+
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertEquals(1, retouchOf().ops.size)
+        rule.onNodeWithText("Retus: 1 langkah").assertExists()
+    }
+
+    @Test
+    fun aRetouchAloneEnablesTheTopBarReset() {
+        showPortrait()
+        rule.onNodeWithContentDescription("Reset").assertIsNotEnabled()
+        rule.runOnIdle { send(EditAction.AddRetouch(brush(RetouchTool.EYES))) }
+        rule.onNodeWithContentDescription("Reset").assertIsEnabled()
+        rule.onNodeWithContentDescription("Reset").performClick()
+        assertTrue(latest!!.state.isOriginal)
+    }
+
+    @Test
+    fun savedRetouchShowsItsStepCountWhenTheEditorOpens() {
+        val saved = EditState(retouch = Retouch.fromOps(listOf(brush(), brush(RetouchTool.TEETH)))!!)
+        val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
+        rule.setContent {
+            PhotoEditorTheme {
+                Box(modifier = Modifier.size(360.dp, 640.dp)) {
+                    EditorContent(
+                        state = EditorUiState.Ready(
+                            preview = bitmap,
+                            info = SourceInfo(40, 20, Orientation.Identity, "test.jpg"),
+                            document = EditorDocument.open(40, 20, saved),
+                        ),
+                        onAction = {},
+                        onBack = {},
+                        onRetry = {},
+                        onExport = {},
+                    )
+                }
+            }
+        }
+        openRetouch()
+        rule.onNodeWithText("Retus: 2 langkah").assertExists()
+        rule.onNodeWithText("Hapus semua retus").assertIsEnabled()
+    }
+
+    @Test
+    fun retouchTabIsHiddenWhileCropping() {
+        showPortrait()
+        rule.onNodeWithText("Retus").assertExists()
+        rule.onNodeWithText("Crop").performClick()
+        rule.onNodeWithText("Retus").assertDoesNotExist()
+        rule.onNodeWithText("Batal").performClick()
+        rule.onNodeWithText("Retus").assertExists()
+    }
+
+    @Test
+    fun retouchIsIgnoredWhileCropping() {
+        showPortrait()
+        rule.onNodeWithText("Crop").performClick()
+        rule.runOnIdle { send(EditAction.AddRetouch(brush())) }
+        rule.waitForIdle()
+        assertTrue(retouchOf().isNone)
+    }
+
+    @Test
+    fun theCanvasIsGoneWhileCroppingEvenOnTheRetouchTab() {
+        showPortrait()
+        openRetouch()
+        rule.onNodeWithContentDescription(canvasDescription).assertExists()
+        rule.runOnIdle { send(EditAction.StartCrop) }
+        rule.onNodeWithContentDescription(canvasDescription).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRetouchMessageShowsInADialogAndCloses() {
+        retouchController = recording(message = RetouchMessage.NoFaceFound)
+        showPortrait()
+        val text = string(R.string.retouch_no_face)
+        rule.onNodeWithText(text).assertExists()
+        rule.onNodeWithText("Tutup").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(text).assertDoesNotExist()
+    }
+
+    @Test
+    fun everyRetouchMessageHasItsOwnTextAndCloses() {
+        showPortrait()
+        val messages = listOf(
+            RetouchMessage.NoFaceFound to R.string.retouch_no_face,
+            RetouchMessage.LimitReached to R.string.retouch_limit,
+            RetouchMessage.SameSpot to R.string.retouch_same_spot,
+            RetouchMessage.OutOfMemory to R.string.retouch_out_of_memory,
+        )
+        assertEquals(messages.size, messages.map { string(it.second) }.toSet().size)
+        for ((message, id) in messages) {
+            rule.runOnIdle { retouchController = recording(message = message) }
+            rule.waitForIdle()
+            rule.onNodeWithText(string(id)).assertExists()
+            rule.onNodeWithText("Tutup").performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText(string(id)).assertDoesNotExist()
+        }
     }
 }

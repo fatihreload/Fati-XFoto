@@ -67,9 +67,12 @@ class PhotoDecoder(private val context: Context, private val memory: DeviceMemor
         LoadedPhoto(upright, info)
     }
 
-    /** Whole stored image at 1/[sample] resolution, without EXIF rotation. */
-    fun decodeFull(uri: Uri, sample: Int): Bitmap =
-        withStream(uri) { BitmapFactory.decodeStream(it, null, decodeOptions(sample)) }
+    /**
+     * Whole stored image at 1/[sample] resolution, without EXIF rotation. With [mutable] the pixels can be
+     * painted on straight away, which saves a copy of the picture.
+     */
+    fun decodeFull(uri: Uri, sample: Int, mutable: Boolean = false): Bitmap =
+        withStream(uri) { BitmapFactory.decodeStream(it, null, decodeOptions(sample, mutable)) }
             ?: throw UnsupportedImageException()
 
     /**
@@ -137,8 +140,9 @@ class PhotoDecoder(private val context: Context, private val memory: DeviceMemor
         return fromProvider ?: uri.lastPathSegment ?: "photo"
     }
 
-    private fun decodeOptions(sample: Int) = BitmapFactory.Options().apply {
+    private fun decodeOptions(sample: Int, mutable: Boolean = false) = BitmapFactory.Options().apply {
         inSampleSize = sample
+        inMutable = mutable
         inPreferredConfig = Bitmap.Config.ARGB_8888
         inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
     }

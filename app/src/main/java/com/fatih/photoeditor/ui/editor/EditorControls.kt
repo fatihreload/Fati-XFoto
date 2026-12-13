@@ -1,6 +1,8 @@
 package com.fatih.photoeditor.ui.editor
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,9 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -178,39 +182,47 @@ private fun ApplyButton(onAction: (EditAction) -> Unit) {
 }
 
 /** The groups of tools. The order is the order of the tab buttons. */
-enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS }
+enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH }
+
+private data class TabSpec(val tab: EditorTab, val icon: Int, val label: Int)
+
+private val tabSpecs = listOf(
+    TabSpec(EditorTab.TRANSFORM, R.drawable.ic_crop, R.string.tab_transform),
+    TabSpec(EditorTab.ADJUST, R.drawable.ic_adjust, R.string.tab_adjust),
+    TabSpec(EditorTab.COLOR, R.drawable.ic_color, R.string.tab_color),
+    TabSpec(EditorTab.EFFECTS, R.drawable.ic_effects, R.string.tab_effects),
+    TabSpec(EditorTab.RETOUCH, R.drawable.ic_retouch, R.string.tab_retouch),
+)
+
+/** The narrowest a tab may get; when they do not all fit, the row scrolls sideways. */
+private val MIN_TAB_WIDTH = 68.dp
 
 @Composable
 fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        TabButton(
-            icon = R.drawable.ic_crop,
-            label = stringResource(R.string.tab_transform),
-            selected = selected == EditorTab.TRANSFORM,
-            onClick = { onSelect(EditorTab.TRANSFORM) },
-            modifier = Modifier.weight(1f),
-        )
-        TabButton(
-            icon = R.drawable.ic_adjust,
-            label = stringResource(R.string.tab_adjust),
-            selected = selected == EditorTab.ADJUST,
-            onClick = { onSelect(EditorTab.ADJUST) },
-            modifier = Modifier.weight(1f),
-        )
-        TabButton(
-            icon = R.drawable.ic_color,
-            label = stringResource(R.string.tab_color),
-            selected = selected == EditorTab.COLOR,
-            onClick = { onSelect(EditorTab.COLOR) },
-            modifier = Modifier.weight(1f),
-        )
-        TabButton(
-            icon = R.drawable.ic_effects,
-            label = stringResource(R.string.tab_effects),
-            selected = selected == EditorTab.EFFECTS,
-            onClick = { onSelect(EditorTab.EFFECTS) },
-            modifier = Modifier.weight(1f),
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val fits = maxWidth - 16.dp >= MIN_TAB_WIDTH * tabSpecs.size
+        val scroll = rememberScrollState()
+        val tabPx = with(LocalDensity.current) { MIN_TAB_WIDTH.toPx() }
+        // A tab chosen before a turn of the screen may sit out of sight; bring it back.
+        LaunchedEffect(selected, fits) {
+            if (!fits) scroll.animateScrollTo((tabSpecs.indexOfFirst { it.tab == selected } * tabPx).toInt())
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fits) Modifier else Modifier.horizontalScroll(scroll))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+            for (spec in tabSpecs) {
+                TabButton(
+                    icon = spec.icon,
+                    label = stringResource(spec.label),
+                    selected = selected == spec.tab,
+                    onClick = { onSelect(spec.tab) },
+                    modifier = if (fits) Modifier.weight(1f) else Modifier.width(MIN_TAB_WIDTH),
+                )
+            }
+        }
     }
 }
 
@@ -227,7 +239,7 @@ private fun TabButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // Icon above the label: four tabs have to fit the 260 dp side panel in landscape.
+    // Icon above the label, so five tabs stay narrow; the row scrolls where they still do not fit.
     Column(
         modifier = modifier
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)

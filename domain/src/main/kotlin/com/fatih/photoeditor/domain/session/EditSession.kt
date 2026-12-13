@@ -14,9 +14,14 @@ import com.fatih.photoeditor.domain.model.CurveChannel
 import com.fatih.photoeditor.domain.model.CurvePoint
 import com.fatih.photoeditor.domain.model.Curves
 import com.fatih.photoeditor.domain.model.Effects
+import com.fatih.photoeditor.domain.model.FaceRegion
 import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.domain.model.HslSettings
 import com.fatih.photoeditor.domain.model.LutSelection
+import com.fatih.photoeditor.domain.model.Retouch
+import com.fatih.photoeditor.domain.model.RetouchOp
+import com.fatih.photoeditor.domain.model.RetouchPoint
+import com.fatih.photoeditor.domain.model.RetouchTool
 import com.fatih.photoeditor.domain.model.Wheel
 import com.fatih.photoeditor.domain.model.WheelRange
 
@@ -30,8 +35,8 @@ data class EditSession(
 
 /**
  * Versioned text form of [EditState], so later stages can add fields safely.
- * v1 (Stage 1) had geometry only, v2 added adjustments, v3 colour grading; all are still read and
- * everything is written as v4 (effects and filter).
+ * v1 (Stage 1) had geometry only, v2 added adjustments, v3 colour grading, v4 effects and filter; all
+ * are still read and everything is written as v5 (retouching).
  */
 object EditStateCodec {
 
@@ -39,9 +44,10 @@ object EditStateCodec {
     private const val V2 = "v2"
     private const val V3 = "v3"
     private const val V4 = "v4"
+    private const val V5 = "v5"
 
     fun encode(state: EditState): String = listOf(
-        V4,
+        V5,
         state.orientation.quarterTurns,
         if (state.orientation.mirrored) 1 else 0,
         state.crop.left,
@@ -56,6 +62,7 @@ object EditStateCodec {
         state.grading.lut?.let { "${it.id},${it.strength}" } ?: "-",
         state.effects.values.joinToString(","),
         state.filter?.let { "${it.id},${it.strength}" } ?: "-",
+        encodeRetouch(state.retouch),
     ).joinToString(";")
 
     /** Returns null for anything unreadable instead of throwing. */
@@ -66,6 +73,7 @@ object EditStateCodec {
             V2 -> 8
             V3 -> 13
             V4 -> 15
+            V5 -> 16
             else -> return null
         }
         if (parts.size != expectedParts) return null
@@ -79,10 +87,11 @@ object EditStateCodec {
         val crop = CropRect(edges[0], edges[1], edges[2], edges[3])
         if (!crop.isValid) return null
         val adjustments = if (parts[0] == V1) Adjustments.None else decodeAdjustments(parts[7]) ?: return null
-        val hasGrading = parts[0] == V3 || parts[0] == V4
+        val hasGrading = parts[0] == V3 || parts[0] == V4 || parts[0] == V5
+        val hasEffects = parts[0] == V4 || parts[0] == V5
         val grading = if (hasGrading) decodeGrading(parts) ?: return null else ColorGrading.None
-        val effects = if (parts[0] == V4) decodeEffects(parts[13]) ?: return null else Effects.None
-        val filter = if (parts[0] == V4) {
+        val effects = if (hasEffects) decodeEffects(parts[13]) ?: return null else Effects.None
+        val filter = if (hasEffects) {
             when (parts[14]) {
                 "-" -> null
                 else -> decodeFilter(parts[14]) ?: return null
@@ -90,7 +99,8 @@ object EditStateCodec {
         } else {
             null
         }
-        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter)
+        val retouch = if (parts[0] == V5) decodeRetouch(parts[15]) ?: return null else Retouch.None
+        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter, retouch)
     }
 
     private fun decodeAdjustments(text: String): Adjustments? {
@@ -136,6 +146,69 @@ object EditStateCodec {
         }
         val grading = ColorGrading(HslSettings(hslValues), curves, wheels, balance, lut)
         return grading.takeIf { it.isValid }
+    }
+
+    // ---- Stage 5: retouching ---------------------------------------------------------
+    //
+    // Steps are separated by "/", the fields of a step by ",": tool, radius, strength, offsetX, offsetY,
+    // points (x:y joined by "+") and faces (cx:cy:rx:ry joined by "+"); "-" stands for none.
+
+    private fun encodeRetouch(retouch: Retouch): String =
+        if (retouch.isNone) "-" else retouch.ops.joinToString("/") { op ->
+            listOf(
+                op.tool.id,
+                op.radius,
+                op.strength,
+                op.offsetX,
+                op.offsetY,
+                if (op.points.isEmpty()) "-" else op.points.joinToString("+") { "${it.x}:${it.y}" },
+                if (op.faces.isEmpty()) "-" else op.faces.joinToString("+") { "${it.cx}:${it.cy}:${it.rx}:${it.ry}" },
+            ).joinToString(",")
+        }
+
+    private fun decodeRetouch(text: String): Retouch? {
+        if (text == "-") return Retouch.None
+        val ops = text.split('/').map { decodeOp(it) ?: return null }
+        return Retouch.fromOps(ops)
+    }
+
+    private fun decodeOp(text: String): RetouchOp? {
+        val fields = text.split(',')
+        if (fields.size != 7) return null
+        val tool = RetouchTool.fromId(fields[0]) ?: return null
+        val radius = fields[1].toFloatOrNull() ?: return null
+        val strength = fields[2].toIntOrNull() ?: return null
+        val offsetX = fields[3].toFloatOrNull() ?: return null
+        val offsetY = fields[4].toFloatOrNull() ?: return null
+        val points = if (fields[5] == "-") {
+            emptyList()
+        } else {
+            fields[5].split('+').map { pair ->
+                val xy = pair.split(':')
+                if (xy.size != 2) return null
+                RetouchPoint(xy[0].toFloatOrNull() ?: return null, xy[1].toFloatOrNull() ?: return null)
+            }
+        }
+        val faces = if (fields[6] == "-") {
+            emptyList()
+        } else {
+            fields[6].split('+').map { quad ->
+                val v = quad.split(':')
+                if (v.size != 4) return null
+                FaceRegion(
+                    v[0].toFloatOrNull() ?: return null,
+                    v[1].toFloatOrNull() ?: return null,
+                    v[2].toFloatOrNull() ?: return null,
+                    v[3].toFloatOrNull() ?: return null,
+                )
+            }
+        }
+        // The constructor refuses numbers that are out of range; a damaged save must not crash.
+        return try {
+            RetouchOp(tool, points, radius, strength, offsetX, offsetY, faces)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 
     // ---- Stage 4 -------------------------------------------------------------------
