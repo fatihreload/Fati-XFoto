@@ -17,6 +17,7 @@ import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.model.FaceRegion
 import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.domain.model.HslSettings
+import com.fatih.photoeditor.domain.model.Layers
 import com.fatih.photoeditor.domain.model.LutSelection
 import com.fatih.photoeditor.domain.model.Retouch
 import com.fatih.photoeditor.domain.model.RetouchOp
@@ -35,8 +36,8 @@ data class EditSession(
 
 /**
  * Versioned text form of [EditState], so later stages can add fields safely.
- * v1 (Stage 1) had geometry only, v2 added adjustments, v3 colour grading, v4 effects and filter; all
- * are still read and everything is written as v5 (retouching).
+ * v1 (Stage 1) had geometry only, v2 added adjustments, v3 colour grading, v4 effects and filter, v5
+ * retouching; all are still read and everything is written as v6 (layers).
  */
 object EditStateCodec {
 
@@ -45,9 +46,10 @@ object EditStateCodec {
     private const val V3 = "v3"
     private const val V4 = "v4"
     private const val V5 = "v5"
+    private const val V6 = "v6"
 
     fun encode(state: EditState): String = listOf(
-        V5,
+        V6,
         state.orientation.quarterTurns,
         if (state.orientation.mirrored) 1 else 0,
         state.crop.left,
@@ -63,6 +65,7 @@ object EditStateCodec {
         state.effects.values.joinToString(","),
         state.filter?.let { "${it.id},${it.strength}" } ?: "-",
         encodeRetouch(state.retouch),
+        LayersCodec.encode(state.layers),
     ).joinToString(";")
 
     /** Returns null for anything unreadable instead of throwing. */
@@ -74,6 +77,7 @@ object EditStateCodec {
             V3 -> 13
             V4 -> 15
             V5 -> 16
+            V6 -> 17
             else -> return null
         }
         if (parts.size != expectedParts) return null
@@ -87,8 +91,8 @@ object EditStateCodec {
         val crop = CropRect(edges[0], edges[1], edges[2], edges[3])
         if (!crop.isValid) return null
         val adjustments = if (parts[0] == V1) Adjustments.None else decodeAdjustments(parts[7]) ?: return null
-        val hasGrading = parts[0] == V3 || parts[0] == V4 || parts[0] == V5
-        val hasEffects = parts[0] == V4 || parts[0] == V5
+        val hasGrading = parts[0] == V3 || parts[0] == V4 || parts[0] == V5 || parts[0] == V6
+        val hasEffects = parts[0] == V4 || parts[0] == V5 || parts[0] == V6
         val grading = if (hasGrading) decodeGrading(parts) ?: return null else ColorGrading.None
         val effects = if (hasEffects) decodeEffects(parts[13]) ?: return null else Effects.None
         val filter = if (hasEffects) {
@@ -99,8 +103,9 @@ object EditStateCodec {
         } else {
             null
         }
-        val retouch = if (parts[0] == V5) decodeRetouch(parts[15]) ?: return null else Retouch.None
-        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter, retouch)
+        val retouch = if (parts[0] == V5 || parts[0] == V6) decodeRetouch(parts[15]) ?: return null else Retouch.None
+        val layers = if (parts[0] == V6) LayersCodec.decode(parts[16]) ?: return null else Layers.None
+        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter, retouch, layers)
     }
 
     private fun decodeAdjustments(text: String): Adjustments? {

@@ -11,6 +11,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.fatih.photoeditor.PhotoEditorApp
 import com.fatih.photoeditor.data.EditSessionStore
+import com.fatih.photoeditor.data.LayerAssetStore
+import com.fatih.photoeditor.data.LayerImportResult
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.editor.EditorDocument
 import com.fatih.photoeditor.domain.export.ExportSettings
@@ -21,8 +23,16 @@ import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.domain.lut.BuiltInLuts
 import com.fatih.photoeditor.domain.model.CropRect
 import com.fatih.photoeditor.domain.geometry.NormalizedGeometry
+import com.fatih.photoeditor.domain.layers.LayerGeometry
+import com.fatih.photoeditor.domain.layers.PointSimplifier
+import com.fatih.photoeditor.domain.layers.SelectionShapes
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.domain.model.Layer
+import com.fatih.photoeditor.domain.model.LayerSource
 import com.fatih.photoeditor.domain.model.LutSelection
+import com.fatih.photoeditor.domain.model.MaskMode
+import com.fatih.photoeditor.domain.model.MaskOp
+import com.fatih.photoeditor.domain.model.MaskPoint
 import com.fatih.photoeditor.domain.model.Orientation
 import com.fatih.photoeditor.domain.model.RetouchOp
 import com.fatih.photoeditor.domain.model.RetouchPoint
@@ -31,9 +41,11 @@ import com.fatih.photoeditor.domain.retouch.HealSourceFinder
 import com.fatih.photoeditor.domain.retouch.StrokeSimplifier
 import com.fatih.photoeditor.domain.session.EditSession
 import com.fatih.photoeditor.engine.BitmapSurface
+import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.FaceFinder
 import com.fatih.photoeditor.engine.FilterThumbnailBuilder
 import com.fatih.photoeditor.engine.FilterThumbnails
+import com.fatih.photoeditor.engine.LayersPreview
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.engine.PreviewAdjuster
 import com.fatih.photoeditor.engine.PreviewQuality
@@ -58,6 +70,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.max
 
 enum class LoadFailure { UNSUPPORTED, NO_ACCESS, OUT_OF_MEMORY }
 
@@ -81,6 +94,8 @@ sealed interface EditorUiState {
         val previewWarning: Boolean = false,
         /** The look-up table of the edit is gone, so the preview and export skip it. */
         val lutMissing: Boolean = false,
+        /** Layers whose picture is gone (the file was deleted); the preview and export leave them out. */
+        val missingLayers: Set<String> = emptySet(),
     ) : EditorUiState
 }
 
@@ -106,6 +121,27 @@ sealed interface RetouchMessage {
     data object OutOfMemory : RetouchMessage
 }
 
+/** Something the layers have to tell the person, for a message they can read. */
+enum class LayerMessage {
+    /** The picked picture could not be opened. */
+    UNREADABLE,
+
+    /** The picked file is not a picture the phone can read. */
+    UNSUPPORTED,
+
+    /** The phone ran out of memory working on the layers. */
+    OUT_OF_MEMORY,
+
+    /** The edit already holds as many layers as it can keep. */
+    TOO_MANY_LAYERS,
+
+    /** The mask of the layer already holds as many steps as it can keep. */
+    MASK_FULL,
+
+    /** The tapped spot of the layer could not be read for a colour. */
+    PICK_FAILED,
+}
+
 sealed interface ExportUiState {
     data object Hidden : ExportUiState
     data class Configuring(val size: ExportSize) : ExportUiState
@@ -120,6 +156,8 @@ class EditorViewModel(
     private val exporter: ImageExporter,
     private val sessions: EditSessionStore,
     private val luts: LutStore,
+    private val layerAssets: LayerAssetStore,
+    memory: DeviceMemory,
 ) : ViewModel() {
 
     // Navigation normally hands the argument over already decoded. If a version of the
@@ -143,8 +181,9 @@ class EditorViewModel(
      * @property key what the preview depends on ([RenderSpec.previewKey]); turning and cropping are
      * left out while no effect needs them, so they never cause a render
      * @property live a control is being dragged, so a reduced picture is rendered
+     * @property overlay the layer whose mask is being painted, shown with its hidden part tinted
      */
-    private data class RenderRequest(val key: EditState, val live: Boolean)
+    private data class RenderRequest(val key: EditState, val live: Boolean, val overlay: String? = null)
 
     private data class ThumbnailRequest(val orientation: Orientation, val crop: CropRect)
 
@@ -166,6 +205,27 @@ class EditorViewModel(
 
     /** A stroke or the face search is being worked out. */
     val retouchBusy: StateFlow<Boolean> = _retouchBusy.asStateFlow()
+
+    private val layersPreview = LayersPreview(layerAssets, memory)
+    private val layerThumbnails = HashMap<String, Bitmap>()
+
+    private val _selectedLayer = MutableStateFlow<String?>(null)
+
+    /** The layer being worked on, or null for the photo itself. */
+    val selectedLayer: StateFlow<String?> = _selectedLayer.asStateFlow()
+
+    private val _maskView = MutableStateFlow(false)
+
+    /** The picture shows what the selected layer's mask hides, tinted. */
+    val maskView: StateFlow<Boolean> = _maskView.asStateFlow()
+
+    private val _layerMessage = MutableStateFlow<LayerMessage?>(null)
+    val layerMessage: StateFlow<LayerMessage?> = _layerMessage.asStateFlow()
+
+    private val _layerBusy = MutableStateFlow(false)
+
+    /** A picture is being brought in, or a colour is being read. */
+    val layerBusy: StateFlow<Boolean> = _layerBusy.asStateFlow()
 
     private val renderRequests = MutableStateFlow<RenderRequest?>(null)
     private val thumbnailRequests = MutableStateFlow<ThumbnailRequest?>(null)
@@ -192,6 +252,10 @@ class EditorViewModel(
         adjuster = null
         adjusterSource = null
         retouchPreview = null
+        layersPreview.clear()
+        layerThumbnails.clear()
+        _selectedLayer.value = null
+        _maskView.value = false
         renderRequests.value = null
         thumbnailRequests.value = null
         _filterThumbnails.value = null
@@ -240,15 +304,21 @@ class EditorViewModel(
     fun onAction(action: EditAction) {
         val ready = _state.value as? EditorUiState.Ready ?: return
         val before = ready.document
+        val overlayBefore = overlayFor(before)
         val next = before.reduce(action)
         _state.value = ready.copy(document = next)
         if (next.state != before.state) persist(ready.info, next.state)
+        // A layer that is gone (deleted, undone, or the edit was reset) cannot stay selected.
+        _selectedLayer.value?.let { id ->
+            if (next.effectiveState.layers.find(id) == null) _selectedLayer.value = null
+        }
 
         // Re-render when a control moved, or when a drag ended (full quality follows).
         val key = RenderSpec.previewKey(next.effectiveState)
         val live = next.isDragging
-        if (key != RenderSpec.previewKey(before.effectiveState) || live != before.isDragging) {
-            renderRequests.value = RenderRequest(key, live)
+        val overlay = overlayFor(next)
+        if (key != RenderSpec.previewKey(before.effectiveState) || live != before.isDragging || overlay != overlayBefore) {
+            renderRequests.value = RenderRequest(key, live, overlay)
         }
         // The filter pictures show the photo as it is turned and cropped.
         if (next.state.orientation != before.state.orientation || next.state.crop != before.state.crop) {
@@ -265,16 +335,24 @@ class EditorViewModel(
             val ids = RenderSpec.lutIdsOf(request.key)
             val loaded = withContext(Dispatchers.IO) { ids.associateWith { luts.load(it) } }
             val spec = RenderSpec.of(request.key) { loaded[it] }
+            val quality = if (request.live) PreviewQuality.LIVE else PreviewQuality.FULL
+            val layers = request.key.layers
+            if (layers.shown.isNotEmpty() || request.overlay != null) {
+                // The layers go onto the retouched photo first, then every colour edit and effect runs on the result.
+                val result = layersPreview.render(source, layers, spec, quality, request.overlay)
+                publish(result.bitmap, warning = false, lutMissing = spec.lutMissing, missingLayers = result.missing)
+                return
+            }
             if (spec.isIdentity) {
                 publish(source, warning = false, lutMissing = spec.lutMissing)
                 return
             }
-            val quality = if (request.live) PreviewQuality.LIVE else PreviewQuality.FULL
             publish(adjusterFor(source).render(spec, quality), warning = false, lutMissing = spec.lutMissing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
             // Show the untouched picture and say so; the export is unaffected.
+            layersPreview.clear()
             publish(ready.preview, warning = true, lutMissing = false)
         }
     }
@@ -305,7 +383,12 @@ class EditorViewModel(
         }
     }
 
-    private fun publish(bitmap: Bitmap, warning: Boolean, lutMissing: Boolean) {
+    private fun publish(
+        bitmap: Bitmap,
+        warning: Boolean,
+        lutMissing: Boolean,
+        missingLayers: Set<String> = emptySet(),
+    ) {
         _state.update { current ->
             if (current is EditorUiState.Ready) {
                 current.copy(
@@ -313,6 +396,7 @@ class EditorViewModel(
                     displayVersion = current.displayVersion + 1,
                     previewWarning = warning,
                     lutMissing = lutMissing,
+                    missingLayers = missingLayers,
                 )
             } else {
                 current
@@ -321,6 +405,7 @@ class EditorViewModel(
         // No suspension point between the render and here: a cancelled render never gets
         // this far, so the adjuster only ever hears about what the screen really shows.
         adjuster?.markShown(bitmap)
+        layersPreview.markShown(bitmap)
     }
 
     // ---- retouching -----------------------------------------------------------------------
@@ -434,6 +519,220 @@ class EditorViewModel(
         _retouchMessage.value = null
     }
 
+    // ---- layers ---------------------------------------------------------------------------
+
+    /** Chooses the layer to work on; null chooses the photo itself. Unknown ids choose nothing. */
+    fun selectLayer(id: String?) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val before = overlayFor(ready.document)
+        _selectedLayer.value = id?.takeIf { ready.document.effectiveState.layers.find(it) != null }
+        refreshOverlay(before)
+    }
+
+    /** Shows or hides the red tint over what the selected layer's mask hides. */
+    fun setMaskView(on: Boolean) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val before = overlayFor(ready.document)
+        _maskView.value = on
+        refreshOverlay(before)
+    }
+
+    private fun overlayFor(document: EditorDocument): String? {
+        if (!_maskView.value) return null
+        val id = _selectedLayer.value ?: return null
+        val layer = document.effectiveState.layers.find(id) ?: return null
+        return if (layer.mask?.isPlain == false) id else null
+    }
+
+    private fun refreshOverlay(before: String?) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val after = overlayFor(ready.document)
+        if (after != before) {
+            renderRequests.value = RenderRequest(
+                RenderSpec.previewKey(ready.document.effectiveState),
+                ready.document.isDragging,
+                after,
+            )
+        }
+    }
+
+    /** Brings in a picture from the phone as a new layer on top; failures go to [layerMessage]. */
+    fun addLayerFromUri(picked: Uri) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        if (!ready.document.state.layers.canAddLayer) {
+            _layerMessage.value = LayerMessage.TOO_MANY_LAYERS
+            return
+        }
+        viewModelScope.launch {
+            _layerBusy.value = true
+            try {
+                when (val result = layerAssets.import(picked)) {
+                    is LayerImportResult.Imported -> addLayer(result.source)
+                    LayerImportResult.Unreadable -> _layerMessage.value = LayerMessage.UNREADABLE
+                    LayerImportResult.Unsupported -> _layerMessage.value = LayerMessage.UNSUPPORTED
+                    LayerImportResult.OutOfMemory -> _layerMessage.value = LayerMessage.OUT_OF_MEMORY
+                }
+            } finally {
+                _layerBusy.value = false
+            }
+        }
+    }
+
+    /** A new layer that is a copy of the photo as edited so far (retouching included), for working on a part of it. */
+    fun addPhotoCopy() {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        if (!ready.document.state.layers.canAddLayer) {
+            _layerMessage.value = LayerMessage.TOO_MANY_LAYERS
+            return
+        }
+        addLayer(LayerSource.BaseCopy)
+    }
+
+    private fun addLayer(source: LayerSource) {
+        val known = (_state.value as? EditorUiState.Ready)?.document?.state?.layers?.items?.map { it.id }?.toSet() ?: return
+        onAction(EditAction.AddLayer(source))
+        selectNewLayer(known)
+    }
+
+    private fun selectNewLayer(known: Set<String>) {
+        val layers = (_state.value as? EditorUiState.Ready)?.document?.state?.layers ?: return
+        val added = layers.items.firstOrNull { it.id !in known } ?: return
+        selectLayer(added.id)
+    }
+
+    fun duplicateSelectedLayer() {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val id = _selectedLayer.value ?: return
+        val layers = ready.document.state.layers
+        if (!layers.canAddLayer) {
+            _layerMessage.value = LayerMessage.TOO_MANY_LAYERS
+            return
+        }
+        val known = layers.items.map { it.id }.toSet()
+        onAction(EditAction.DuplicateLayer(id))
+        selectNewLayer(known)
+    }
+
+    fun deleteSelectedLayer() {
+        val id = _selectedLayer.value ?: return
+        onAction(EditAction.DeleteLayer(id))
+    }
+
+    /** Moves the selected layer up (positive) or down (negative) in the stack. */
+    fun moveSelectedLayer(offset: Int) {
+        val id = _selectedLayer.value ?: return
+        onAction(EditAction.MoveLayer(id, offset))
+    }
+
+    fun dismissLayerMessage() {
+        _layerMessage.value = null
+    }
+
+    /** A small picture of a layer for the list, or null when it cannot be read. */
+    suspend fun layerThumbnail(assetId: String): Bitmap? {
+        layerThumbnails[assetId]?.let { return it }
+        val bitmap = withContext(Dispatchers.IO) { layerAssets.decodeThumbnail(assetId, THUMBNAIL_EDGE) } ?: return null
+        layerThumbnails[assetId] = bitmap
+        return bitmap
+    }
+
+    /**
+     * Paints on the mask of [layerId]. [points] are fractions of the picture as the person sees it
+     * (turned, whole) and [radius] is a fraction of the photo's long side; the saved step is relative to the
+     * layer's own picture, so moving or turning the layer afterwards keeps the mask where it was painted.
+     */
+    fun onLayerMaskStroke(
+        layerId: String,
+        mode: MaskMode,
+        points: List<RetouchPoint>,
+        radius: Float,
+        hardness: Int,
+        strength: Int,
+    ) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val layer = ready.document.state.layers.find(layerId) ?: return
+        if (points.isEmpty()) return
+        val photoLong = max(ready.preview.width, ready.preview.height).toFloat()
+        val (srcWidth, srcHeight) = layerSize(ready, layer)
+        val mapping = LayerGeometry.Mapping(layer.transform, ready.preview.width, ready.preview.height, srcWidth, srcHeight)
+        val layerRadius = radius * photoLong / max(mapping.layerWidth, mapping.layerHeight)
+        val onLayer = points.map { toLayerPoint(ready, layer, it) }
+        val line = PointSimplifier.simplify(
+            onLayer, srcWidth.toFloat(), srcHeight.toFloat(),
+            tolerance = max(0.0005f, layerRadius * 0.15f),
+            maxPoints = MaskOp.Stroke.MAX_POINTS,
+        )
+        if (line.isEmpty()) return
+        addMaskStep(layerId, MaskOp.Stroke.create(mode, line, layerRadius, hardness, strength))
+    }
+
+    /** Fills a selection (a closed outline, in fractions of the picture as the person sees it) into the mask. */
+    fun onLayerSelection(layerId: String, outline: List<RetouchPoint>, mode: MaskMode, feather: Float, invert: Boolean) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val layer = ready.document.state.layers.find(layerId) ?: return
+        val onLayer = outline.map { toLayerPoint(ready, layer, it) }
+        if (!SelectionShapes.isUsable(onLayer) || onLayer.size > MaskOp.Region.MAX_POINTS) return
+        addMaskStep(layerId, MaskOp.Region.create(mode, onLayer, feather, invert))
+    }
+
+    /** Fills every pixel of the layer near [argb] into the mask. */
+    fun onLayerColorRange(layerId: String, argb: Int, mode: MaskMode, tolerance: Int, softness: Int, invert: Boolean) {
+        if ((_state.value as? EditorUiState.Ready)?.document?.state?.layers?.find(layerId) == null) return
+        addMaskStep(
+            layerId,
+            MaskOp.ColorRange(
+                mode,
+                (argb shr 16) and 0xFF, (argb shr 8) and 0xFF, argb and 0xFF,
+                tolerance.coerceIn(0, 100), softness.coerceIn(0, 100), invert,
+            ),
+        )
+    }
+
+    /** Reads the colour of the layer's picture at a tapped spot (fractions of the picture as seen) for [onPicked]. */
+    fun pickLayerColor(layerId: String, at: RetouchPoint, onPicked: (Int) -> Unit) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        val layer = ready.document.state.layers.find(layerId) ?: return
+        val spot = toLayerPoint(ready, layer, at)
+        viewModelScope.launch {
+            _layerBusy.value = true
+            try {
+                val base = retouchPreview?.latest ?: ready.preview
+                val argb = try {
+                    layersPreview.colorAt(base, layer, spot.x.coerceIn(0f, 1f), spot.y.coerceIn(0f, 1f))
+                } catch (_: OutOfMemoryError) {
+                    null
+                }
+                if (argb == null) _layerMessage.value = LayerMessage.PICK_FAILED else onPicked(argb)
+            } finally {
+                _layerBusy.value = false
+            }
+        }
+    }
+
+    private fun addMaskStep(layerId: String, op: MaskOp) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        if (!ready.document.state.layers.canAddMaskOp(layerId, op)) {
+            _layerMessage.value = LayerMessage.MASK_FULL
+            return
+        }
+        onAction(EditAction.AddMaskOp(layerId, op))
+    }
+
+    /** The pixel size of a layer's own picture; a copy of the photo has the photo's. */
+    private fun layerSize(ready: EditorUiState.Ready, layer: Layer): Pair<Int, Int> = when (val source = layer.source) {
+        is LayerSource.Image -> source.width to source.height
+        LayerSource.BaseCopy -> ready.preview.width to ready.preview.height
+    }
+
+    /** A position on the picture as the person sees it, as a position on [layer]'s own picture. */
+    private fun toLayerPoint(ready: EditorUiState.Ready, layer: Layer, seen: RetouchPoint): MaskPoint {
+        val upright = NormalizedGeometry.toUpright(ready.document.state.orientation, seen.x, seen.y)
+        val (srcWidth, srcHeight) = layerSize(ready, layer)
+        return LayerGeometry.toLayer(
+            layer.transform, ready.preview.width, ready.preview.height, srcWidth, srcHeight, upright.x, upright.y,
+        )
+    }
+
     /** Copies a `.cube` file into the app and reports it through [onImported]; failures go to [lutMessage]. */
     fun importLut(uri: Uri, onImported: (LutInfo) -> Unit) {
         viewModelScope.launch {
@@ -536,6 +835,9 @@ class EditorViewModel(
         /** The face pass has no brush; a step still carries a valid radius. */
         private const val FACE_OP_RADIUS = 0.05f
 
+        /** The long side of the pictures in the layer list. */
+        private const val THUMBNAIL_EDGE = 160
+
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as PhotoEditorApp
@@ -545,6 +847,8 @@ class EditorViewModel(
                     exporter = app.container.imageExporter,
                     sessions = app.container.sessionStore,
                     luts = app.container.lutStore,
+                    layerAssets = app.container.layerAssets,
+                    memory = app.container.deviceMemory,
                 )
             }
         }

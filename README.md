@@ -1,4 +1,4 @@
-# Professional Photo Editor
+# Fati-X Foto
 
 Aplikasi pengedit foto Android bergaya **Dark Professional** (charcoal, panel abu gelap, aksen lime).
 Ditulis dengan Kotlin dan Jetpack Compose, dengan pola **non-destructive editing**: foto asli tidak
@@ -8,13 +8,71 @@ pernah diubah, semua keputusan edit disimpan sebagai parameter terpisah.
 - Android 8.0+ (API 26), compile SDK 35
 - Build: Gradle Kotlin DSL, APK dibuat oleh GitHub Actions
 
-## Status: Stage 5 (Professional Retouch)
+## Status: Stage 6 (Layers and Masking)
 
-Stage 1 sampai Stage 4 sudah dibuild, dipasang, dan dijalankan di perangkat oleh pengguna. Stage 5 (tab **Retus**)
+Stage 1 sampai Stage 5 sudah dibuild, dipasang, dan dijalankan di perangkat oleh pengguna. Stage 6 (tab **Layer**)
 sudah selesai dikodekan dan lolos semua pemeriksaan yang bisa dilakukan tanpa Android SDK (lihat bagian "Yang
 diverifikasi dan yang belum"), tetapi **belum pernah dikompilasi dengan Gradle/AGP sungguhan** dan **belum pernah
-dicoba pada wajah sungguhan atau di perangkat**. Run GitHub Actions pertama untuk kode Stage 5 adalah kompilasi
-nyatanya yang pertama.
+dicoba di perangkat**. Run GitHub Actions pertama untuk kode Stage 6 adalah kompilasi nyatanya yang pertama.
+
+Nama yang tampil di HP adalah **Fati-X Foto** (`app_name`). Package tetap `com.fatih.photoeditor` karena spesifikasi
+melarang mengubahnya; folder export di galeri juga tetap `Pictures/ProfessionalPhotoEditor` agar foto hasil stage
+sebelumnya tidak terpisah dari yang baru.
+
+### Stage 6: Layers and Masking
+
+Tab **Layer** (tab keenam) bekerja pada daftar layer yang ditumpuk di atas foto. Maksimal 8 layer per foto.
+
+| Fitur (bagian G spesifikasi) | Cara memakai |
+|---|---|
+| Tambah layer gambar | "Tambah foto": memilih foto dari galeri lewat Photo Picker, atau "Salinan foto" untuk layer yang berisi foto ini sendiri (termasuk retusnya) |
+| Duplikat layer | "Duplikat": salinan tepat di atas layer yang dipilih, lengkap dengan mask-nya |
+| Hapus layer | "Hapus" (bisa dibatalkan dengan Undo) |
+| Susun ulang | "Naik" dan "Turun". Tidak ada seret-dan-lepas di daftar |
+| Opasitas | Slider 0 sampai 100 |
+| Blend mode | 16 mode: Normal, Gelapkan, Multiply, Color burn, Terangkan, Screen, Color dodge, Overlay, Soft light, Hard light, Difference, Exclusion, Hue, Saturasi, Warna, Luminositas (rumus W3C Compositing and Blending, seperti yang diikuti Photoshop) |
+| Layer mask | "Tambah mask" (semua tampil), "Mask tersembunyi" (semua tersembunyi), "Balik mask", "Hapus mask", dan "Lihat mask" yang mewarnai merah bagian yang disembunyikan |
+| Brush | Mode **Kuas**: melukis mask supaya bagian layer **tampil** (ukuran, kekerasan tepi, kekuatan) |
+| Eraser | Mode **Penghapus**: melukis mask supaya bagian layer **tersembunyi**. Layer aslinya tidak berubah |
+| Alat seleksi | Mode **Seleksi**: persegi, elips, bebas (lasso), dan rentang warna; tepi halus, balik seleksi; hasilnya dimasukkan ke mask dengan "Tampilkan" atau "Sembunyikan" |
+
+Mode **Atur** (bawaan): satu jari memindahkan layer, dua jari mengubah ukuran dan memutar (titik di antara jari
+tetap di bawah jari). Ada tombol balik kiri-kanan, balik atas-bawah, dan kembalikan posisi. Di mode Kuas, Penghapus,
+dan Seleksi, satu jari melukis atau membuat seleksi dan dua jari untuk zoom dan geser. Kartu layer punya ikon mata
+untuk menyembunyikan layer.
+
+**Non-destructive.** Layer disimpan sebagai parameter: gambar yang dipakai (disalin ke penyimpanan privat aplikasi
+sebagai salinan sampai 2560 px sisi panjang, ditandai kunci acak), posisi (pecahan foto), ukuran, sudut, balik,
+opasitas, blend mode, dan **daftar langkah mask** (goresan kuas, seleksi, rentang warna, balik). Mask bukan gambar:
+yang disimpan hanya angka, jadi mask pada pratinjau kecil dan pada export penuh sama. Satu goresan atau satu
+seleksi adalah satu langkah undo. Batasnya 150 langkah per mask dan 6000 titik per foto; di atas itu aplikasi
+menampilkan pesan, bukan error. Format sesi menjadi **v6**; sesi v1 sampai v5 tetap terbaca.
+
+**Urutan render.** Foto asli, retus, **layer (pada foto tegak, dari bawah ke atas)**, orientasi, crop, lalu pekerjaan
+piksel Stage 2 sampai 4. Layer dikerjakan pada foto tegak dengan koordinat pecahan, jadi memutar atau meng-crop
+sesudahnya tidak menggeser layer. Pratinjau dan export memakai urutan yang sama.
+
+**Memori.** Gambar layer di pratinjau disimpan dalam cache terbatas (96 MB, 32 MB pada HP RAM kecil) dan mask dibangun
+bertahap: menambah satu goresan hanya mengerjakan goresan itu. Saat menggeser, pratinjau memakai salinan sampai
+1024 px. Export mengerjakan satu layer setiap kali, dalam sampai 4 pita baris, dan gambar layer di-decode kira-kira
+pada ukurannya di foto.
+
+**Batasan yang perlu diketahui:**
+
+- **Layer terkena penyesuaian global.** Warna, filter, dan efek (Stage 2 sampai 4) dijalankan pada foto *sesudah*
+  layer ditempel, jadi satu penyesuaian berlaku untuk foto dan layer sekaligus. Belum ada penyesuaian per layer.
+- Gambar layer adalah **salinan yang diperkecil** (maksimal 2560 px sisi panjang); foto besar yang dijadikan layer
+  tidak dipakai pada resolusi aslinya. Bila file salinannya dihapus (misalnya data aplikasi dibersihkan), layer itu
+  dilewati dan aplikasi memberi tahu; layer lainnya tetap ada.
+- **Seleksi bersifat sementara.** Yang tersimpan hanya efeknya pada mask (satu langkah). Tidak ada seleksi yang bisa
+  disimpan, ditambah, atau dikurangi, dan tidak ada tongkat ajaib; "Warna" memilih piksel dengan warna mirip di
+  **seluruh layer**, bukan hanya yang bersambungan.
+- Menyusun ulang lewat tombol Naik dan Turun, bukan seret-dan-lepas.
+- Brush dan Eraser melukis **mask**, bukan piksel. Melukis piksel langsung (dan teks, bentuk, stiker) adalah bagian
+  Stage 7 (Design Tools).
+- Layer yang sebagian di luar foto dipotong di tepi foto. Rotasi layer bebas, tanpa snap ke sudut.
+- "Salinan foto" berisi foto beserta retusnya **sebelum layer apa pun**, dibaca ulang setiap kali pratinjau digambar.
+  Jadi retus yang ditambahkan sesudahnya ikut masuk ke salinan, dan salinan tidak berisi layer lain.
 
 ### Stage 5: Professional Retouch
 
@@ -254,7 +312,8 @@ Di komputer sendiri: `./gradlew :domain:test` (tanpa Android SDK) atau `./gradle
 
 ```
 domain/        Kotlin murni, tanpa Android. Logika yang diuji paling ketat.
-  model/         EditState, Orientation, CropRect, AspectRatio, Adjustments, ColorGrading, Effects, FilterSelection, Retouch
+  model/         EditState, Orientation, CropRect, AspectRatio, Adjustments, ColorGrading, Effects, FilterSelection, Retouch,
+                 Layers (Layer, LayerTransform, LayerMask, MaskOp, BlendMode)
   adjust/        ToneCurve, AdjustmentPipeline, CurveMath, ColorGradePipeline, PixelPipeline,
                  ImagePipeline (efek), Analysis, RenderSpec  (piksel ARGB murni, tanpa Android)
   filter/        FilterCatalog (26 filter), Look
@@ -263,15 +322,17 @@ domain/        Kotlin murni, tanpa Android. Logika yang diuji paling ketat.
   geometry/      RenderGeometry, CropMath, ViewportMath, ColorWheelMath, FrameInfo, NormalizedGeometry
   retouch/       RetouchRenderer, PixelSurface, StrokeChunker, StrokeSimplifier, HealSourceFinder,
                  SkinTools, DetailTools, AcneTool, PatchTools   (retus; piksel ARGB murni, tanpa Android)
+  layers/        LayerCompositor, Blend (16 mode W3C), MaskRenderer, PolygonFill, LayerGeometry,
+                 SelectionShapes  (komposit dan mask; piksel ARGB murni, tanpa Android)
   editor/        EditorDocument + EditAction (reducer murni)
   export/        ExportSettings, MemoryPlanner, ExportFileName
-  session/       EditSession + codec berversi (menulis v5, membaca v1 sampai v5)
+  session/       EditSession + codec berversi (menulis v6, membaca v1 sampai v6)
 app/
-  data/          MediaRepository, EditSessionStore, MediaPermissions, LutStore
+  data/          MediaRepository, EditSessionStore, MediaPermissions, LutStore, LayerAssetStore
   engine/        PhotoDecoder, GeometryRenderer, DeviceMemory,
                  AdjustmentRenderer, EffectsRenderer, PreviewAdjuster,
                  FilterThumbnails, BitmapSurface, RetouchPreview,
-                 FaceFinder                                     (Image Processing Engine)
+                 FaceFinder, LayersPreview, LayerExporter, BitmapPair   (Image Processing Engine)
   export/        ImageExporter                                  (Export Engine)
   ui/            Compose: theme, components, navigation, home, gallery, editor
 ```
@@ -281,7 +342,7 @@ Aturan yang dijaga:
 - UI hanya mengirim `EditAction`; `EditorDocument.reduce` menghasilkan state baru. ViewModel tidak berisi logika edit.
 - Geometri (rotasi, flip, crop) dihitung **satu kali** di `RenderGeometry` dan dipakai pratinjau dan export,
   sehingga hasil keduanya identik.
-- Urutan render: foto asli, retus (pada foto tegak, Stage 5), orientasi (EXIF + pengguna), crop, lalu pekerjaan piksel: noise reduction, penyesuaian
+- Urutan render: foto asli, retus (pada foto tegak, Stage 5), layer (pada foto tegak, Stage 6), orientasi (EXIF + pengguna), crop, lalu pekerjaan piksel: noise reduction, penyesuaian
   (Stage 2), color grading (Stage 3), filter, texture/sharpness/clarity, dehaze, vignette, grain (Stage 4).
   Pratinjau, thumbnail filter, dan export semuanya dibuat dari satu `RenderSpec.of(state)`, jadi memakai kode yang
   persis sama. Langkah yang hanya melihat satu piksel (warna) memberi hasil yang sama sebelum atau sesudah
@@ -291,7 +352,8 @@ Aturan yang dijaga:
   pita dan jumlah inti. Ini diuji di domain dan pada `EffectsRenderer`.
 - Kontrol yang sedang digeser disimpan sebagai *draft* di luar riwayat (`AdjustLive` / `GradeLive` / `EffectLive` /
   `FilterStrengthLive`); baru saat jari diangkat (`...Commit`) menjadi satu langkah undo. Aksi penyesuaian, grading,
-  efek, filter, dan retus diabaikan saat mode crop.
+  efek, filter, retus, dan layer diabaikan saat mode crop. Posisi dan opasitas layer yang sedang digeser juga *draft*
+  (`LayerTransformLive` / `LayerOpacityLive` lalu `LayerCommit`).
 - Retus bekerja lewat `PixelSurface` (membaca dan menulis persegi panjang), sehingga mesinnya ada di `:domain`
   tanpa Android dan diuji di JVM; di HP `BitmapSurface` membungkus bitmap.
 - Stage berikutnya menambah parameter ke `EditState` dan langkah baru di pipeline, bukan mengganti arsitektur.
@@ -299,61 +361,63 @@ Aturan yang dijaga:
 
 ## Yang diverifikasi dan yang belum
 
-Diverifikasi di lingkungan pengembangan (Stage 5):
+Diverifikasi di lingkungan pengembangan (Stage 6):
 
-- **376 unit test `:domain`** dijalankan dan lolos (260 dari Stage 1-4, 116 baru di Stage 5), dikompilasi dengan
-  `-Werror`. Yang baru mencakup: model retus dan validasinya; reducer (satu goresan satu langkah undo, di atas batas
-  diabaikan, diabaikan saat crop); codec v5 dan pembacaan v4 serta data rusak; `NormalizedGeometry` untuk semua
-  8 orientasi; tiap alat (hanya kulit yang dihaluskan, hanya gigi kuning yang diputihkan, bibir dan kulit tidak
-  berubah, bintik jerawat hilang tetapi area merah yang luas tetap, clone menyalin persis, healing tanpa sambungan,
-  hapus objek menutup objek); pemotongan goresan (`StrokeChunker`) dan penyederhanaan (`StrokeSimplifier`);
-  pencarian sumber (`HealSourceFinder`: tidak memilih noda itu sendiri, tetap di dalam foto, menghindari tepi dan
-  detail, selalu memberi offset yang sah dan jawaban yang sama setiap kali); hasil
-  Wajah per pita sama dengan tanpa pita (selisih paling banyak 1 tingkat); dan **kesetaraan resolusi**: foto yang
-  sama pada 1000x750 dan 2000x1500 memberi hasil yang setara untuk tiap alat.
-- Uji mutasi pada tes kesetaraan resolusi: bila radius penghalusan dipaksa menjadi 2 piksel, tes gagal; bila dipaksa
-  menjadi 6 piksel (sekitar 1,5 kali dari seharusnya), tes **tidak** gagal. Jadi tes ini menangkap ketergantungan
-  ukuran yang besar, bukan selisih sekitar 20 persen pada radius.
-- Seluruh kode `:app` dan test instrumented (134 test, 33 baru di Stage 5) lolos type-check Kotlin 2.0.21, tetapi
-  terhadap **stub** API Android/Compose yang ditulis tangan, bukan library asli. Kesalahan nama dan tipe
+- **508 unit test `:domain`** dijalankan dan lolos (376 dari Stage 1-5, 132 baru di Stage 6), dikompilasi dengan
+  `-Werror`. Yang baru mencakup: rumus 16 blend mode (hasil yang diketahui untuk warna tertentu, simetri, batas);
+  geometri layer (pemetaan foto ke layer dan kembali pada rotasi, balik, dan skala, serta gestur cubit-putar yang
+  menjaga titik di bawah jari); `MaskRenderer` (goresan, seleksi dengan tepi halus, rentang warna, balik, penambahan
+  satu langkah sama dengan membangun semuanya, dan pembatalan); `LayerCompositor` (opasitas, mask, tepi layer,
+  layer di luar foto, hasil per pita sama dengan sekaligus); pengubah seleksi (`SelectionShapes`, `PointSimplifier`);
+  model dan batasnya; reducer (satu aksi satu langkah undo, draft opasitas dan posisi, diabaikan saat crop);
+  codec layer dan sesi v6 serta pembacaan v1 sampai v5 dan data rusak; dan `NormalizedGeometry` yang kini juga
+  melayani gestur layer pada 8 orientasi.
+- Seluruh kode `:app` dan test instrumented (**191 test, 57 baru di Stage 6**) lolos type-check Kotlin 2.0.21,
+  tetapi terhadap **stub** API Android/Compose yang ditulis tangan, bukan library asli. Kesalahan nama dan tipe
   terdeteksi; ketidakcocokan dengan API asli yang tidak ada di stub tidak. Referensi `R.string` dan `R.drawable`
-  dicek terhadap berkas resource (223 string, semuanya dipakai, tidak ada yang hilang).
-- Premis tes `RetouchPreviewTest` (goresan mengubah salinan dan bukan aslinya, sudut jauh tidak berubah, menambah
-  goresan sama dengan membangun ulang dari awal) diperiksa pada mesin yang sama di JVM dengan permukaan array.
-- Kecepatan di JVM desktop (2 inti, satu thread; retus memang satu thread), foto 3,1 MP (2048x1536), satu goresan:
+  dicek terhadap berkas resource (307 string, semuanya dipakai, tidak ada yang hilang).
+- Pemeriksaan visual semua blend mode dan semua jenis mask pada gambar sintetis (lihat `docs/stage6/`): 16 mode
+  memberi hasil yang sesuai dengan sifat rumusnya (Multiply menggelapkan, Screen mencerahkan, Difference membalik
+  di tempat yang sama, Hue/Saturasi/Warna/Luminositas hanya memindahkan komponennya), kuas lunak dan keras,
+  penghapus, seleksi dengan dan tanpa tepi halus, rentang warna, balik, layer yang sebagian di luar foto.
+- Kecepatan di JVM desktop (2 inti, satu thread), foto 3,1 MP (2048x1536), satu layer yang menutup foto:
 
-  | Alat | Waktu |
+  | Pekerjaan | Waktu |
   |---|---|
-  | Haluskan kulit, kuas 5 persen / 10 persen | 148 ms / 364 ms |
-  | Jerawat, kuas 4 persen | 114 ms |
-  | Noda, kuas 2 persen | 53 ms |
-  | Kerutan, kuas 3 persen | 24 ms |
-  | Gigi, Mata, kuas 2 persen | 19 ms |
-  | Wajah (satu wajah besar) | 556 ms |
-  | Clone, Healing, Hapus objek, kuas 3 persen | 34 sampai 36 ms |
-  | Hapus objek, kuas 10 persen | 212 ms |
+  | Normal, opasitas 100 atau 70 | sekitar 194 ms |
+  | Multiply | 195 ms |
+  | Soft light, layer diputar 17 derajat (menutup sekitar 64 persen foto) | 161 ms |
+  | Hue (mode non-separable) | 291 ms |
+  | Normal dengan mask tepi halus; Multiply dengan mask, diputar | 185 ms; 150 ms |
+  | Membangun mask: seleksi dengan tepi halus / satu goresan 60 titik / rentang warna | 22 ms / 29 ms / 45 ms |
+  | Salinan foto untuk layer "Salinan foto" | 4 ms |
 
   Di HP angkanya akan lebih besar; **kecepatan di HP sungguhan tidak diukur**. Pratinjau bekerja pada gambar yang
-  lebih kecil dari ini.
-- Pemeriksaan visual kesepuluh alat pada potret sintetis (kulit berbintik, jerawat, noda coklat, kerutan, gigi
-  kuning, mata, objek hijau di latar). Hasil: jerawat dan noda hilang tanpa sambungan yang terlihat, gigi memutih
-  sementara bibir tetap, kerutan memudar tetapi masih terlihat, kulit menjadi lebih halus, objek hijau hilang bila
-  seluruhnya tertutup kuas. Gambarnya ada di `docs/stage5/` (termasuk `retouch-limits.png` untuk dua batasan Hapus objek). Dua catatan dari pemeriksaan itu sudah masuk ke
-  batasan di atas dan ke teks petunjuk di aplikasi (kuas yang tidak menutup seluruh objek, dan kuas yang terlalu
-  besar di area bersih yang sempit). Alat Mata juga sedikit memperkuat butiran kulit di sekitarnya.
+  lebih kecil dari ini, dan saat menggeser memakai salinan paling lebar 1024 px.
 
 **Belum diverifikasi:**
 
-- Build Gradle/AGP sungguhan untuk Stage 5. Lingkungan pengembangan tidak punya akses ke Maven dan Android SDK, jadi
+- Build Gradle/AGP sungguhan untuk Stage 6. Lingkungan pengembangan tidak punya akses ke Maven dan Android SDK, jadi
   run GitHub Actions adalah kompilasi nyata pertama. Bila ada error, kirim log-nya.
-- Semua test instrumented (termasuk 33 yang baru) belum dijalankan. Gestur kuas pada `RetouchCanvas`, tampilan tab
-  Retus di layar sungguhan (tab kelima di layar sempit dan lanskap digulir ke samping), dan kuas sambil zoom hanya
-  terbukti oleh type-check dan penalaran, bukan oleh penggunaan.
-- **Kualitas retus pada wajah dan foto sungguhan.** Semua pemeriksaan memakai gambar sintetis. Penilaian apakah hasilnya
-  wajar, terlalu halus, atau meleset pada kulit nyata, rambut, janggut, atau cahaya yang tidak biasa belum ada.
-  Setara aplikasi komersial **tidak** diklaim.
-- `android.media.FaceDetector` pada perangkat sungguhan (apakah menemukan wajah, dan seberapa akurat elipsnya).
-- Perilaku memori pada foto sangat besar dengan banyak goresan di HP RAM kecil.
+- Semua test instrumented (termasuk 57 yang baru) belum dijalankan. Gestur pada `LayerCanvas` (menggeser, cubit dan
+  putar dengan dua jari, melukis mask, membuat seleksi), `LayerAssetStore` (Photo Picker, rotasi EXIF, PNG dengan
+  transparansi), `LayersPreview` dan `LayerExporter` pada `Bitmap` asli, dan tampilan tab keenam hanya terbukti oleh
+  type-check dan penalaran, bukan oleh penggunaan. Enam tab kini dibuat muat pada layar 360 dp dengan lebar tab
+  minimum 56 dp dan huruf label yang lebih kecil; apakah teksnya masih nyaman dibaca belum dilihat di layar sungguhan.
+- **Arah putar dua jari.** Rumusnya diuji pada 8 orientasi, tetapi apakah `calculateRotation` Compose memberi arah yang
+  sama dengan yang diharapkan (searah jarum jam positif) hanya dari dokumentasinya, belum dicoba.
+- Perilaku memori di HP RAM kecil dengan 8 layer besar, dan lamanya export dengan beberapa layer pada foto besar.
+- Penggunaan Photo Picker bila perangkat tidak punya Google Play services dan modul picker-nya.
+
+Diverifikasi sebelumnya (Stage 5; pengguna sudah memasang dan menjalankannya di perangkat):
+
+- 376 unit test `:domain` (116 dari Stage 5): model retus, reducer, codec v5, `NormalizedGeometry`, tiap alat,
+  pemotongan dan penyederhanaan goresan, pencarian sumber, Wajah per pita, dan kesetaraan resolusi.
+- Uji mutasi pada tes kesetaraan resolusi: tes ini menangkap ketergantungan ukuran yang besar (radius penghalusan
+  2 piksel), bukan selisih sekitar 20 persen.
+- Kecepatan retus di JVM desktop pada foto 3,1 MP: setiap alat di bawah 0,6 detik per goresan (terlama Wajah, 556 ms).
+- Pemeriksaan visual kesepuluh alat pada potret sintetis (`docs/stage5/`). Kualitas pada wajah dan foto sungguhan
+  tidak diklaim.
 
 Diverifikasi sebelumnya (Stage 1 sampai 4; pengguna sudah memasang dan menjalankannya di perangkat):
 
@@ -378,13 +442,13 @@ Diverifikasi sebelumnya (Stage 1 sampai 4; pengguna sudah memasang dan menjalank
 | 2 | Professional Adjustments: exposure, brightness, contrast, highlights, shadows, whites, blacks, saturation, vibrance, temperature, tint, live preview (selesai, dipasang dan dijalankan pengguna) |
 | 3 | Advanced Color Grading: HSL, RGB curves, color wheels, color balance, LUT (selesai, dipasang dan dijalankan pengguna) |
 | 4 | Filters and Effects: 26 filter, clarity, texture, dehaze, sharpness, noise reduction, vignette, grain (selesai, dipasang dan dijalankan pengguna) |
-| 5 | Professional Retouch: sepuluh alat retus (kode selesai, menunggu build) |
-| 6 | Layers and Masking |
+| 5 | Professional Retouch: sepuluh alat retus (selesai, dipasang dan dijalankan pengguna) |
+| 6 | Layers and Masking: layer gambar, opasitas, 16 blend mode, mask, kuas, penghapus, seleksi (kode selesai, menunggu build) |
 | 7 | Design Tools |
 | 8 | AI Photo Editor (hybrid offline/online, API dapat dikonfigurasi, tanpa API key di APK) |
 | 9 | Advanced Export and Optimization (WebP, resolusi kustom, dan lainnya) |
 
-Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-build dan dicoba. Stage 6 belum dimulai.
+Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-build dan dicoba. Stage 7 belum dimulai.
 
 ## Ikon
 

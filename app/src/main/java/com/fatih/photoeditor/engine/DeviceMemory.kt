@@ -21,6 +21,14 @@ class DeviceMemory(context: Context) {
             PREVIEW_EDGE
         }
 
+    /** How much decoded layer pictures the editor keeps between renders. */
+    fun layerCacheBytes(): Long =
+        if (activityManager.isLowRamDevice || activityManager.memoryClass <= LOW_MEMORY_CLASS_MB) {
+            LOW_RAM_LAYER_CACHE
+        } else {
+            LAYER_CACHE
+        }
+
     fun exportBudgetBytes(): Long {
         val info = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(info)
@@ -31,5 +39,7 @@ class DeviceMemory(context: Context) {
         const val LOW_MEMORY_CLASS_MB = 128
         const val LOW_RAM_PREVIEW_EDGE = 1600
         const val PREVIEW_EDGE = 2048
+        const val LOW_RAM_LAYER_CACHE = 32L * 1024 * 1024
+        const val LAYER_CACHE = 96L * 1024 * 1024
     }
 }

@@ -64,15 +64,29 @@ class EditSessionCodecTest {
     }
 
     @Test
-    fun savedTextIsVersionFive() {
+    fun savedTextIsVersionSix() {
         val text = EditStateCodec.encode(EditState(adjustments = Adjustments(exposure = 7)))
         val zeros24 = List(24) { 0 }.joinToString(",")
         val curve = "0:0,1000:1000"
         assertEquals(
-            "v5;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
-                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;-;-",
+            "v6;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;-;-;-",
             text,
         )
+    }
+
+    @Test
+    fun versionFiveTextStillReads() {
+        val zeros24 = List(24) { 0 }.joinToString(",")
+        val curve = "0:0,1000:1000"
+        val v5 = "v5;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+            "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;bw,80;" +
+            "smooth,0.031,65,0.0,0.0,0.1:0.2,-"
+        val state = EditStateCodec.decode(v5)
+        assertEquals(7, state?.adjustments?.exposure)
+        assertEquals("bw", state?.filter?.id)
+        assertEquals(1, state?.retouch?.ops?.size)
+        assertEquals(com.fatih.photoeditor.domain.model.Layers.None, state?.layers)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.fatih.photoeditor.ui.editor
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +74,40 @@ fun EditorScreen(
     val filterThumbnails by viewModel.filterThumbnails.collectAsStateWithLifecycle()
     val retouchBusy by viewModel.retouchBusy.collectAsStateWithLifecycle()
     val retouchMessage by viewModel.retouchMessage.collectAsStateWithLifecycle()
+    val selectedLayer by viewModel.selectedLayer.collectAsStateWithLifecycle()
+    val maskView by viewModel.maskView.collectAsStateWithLifecycle()
+    val layerBusy by viewModel.layerBusy.collectAsStateWithLifecycle()
+    val layerMessage by viewModel.layerMessage.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // The picture chooser is opened from here so that it still answers after the screen is turned.
+    val layerPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { picked -> if (picked != null) viewModel.addLayerFromUri(picked) }
+
+    val layers = remember(selectedLayer, maskView, layerBusy, layerMessage, viewModel) {
+        LayerController(
+            selectedId = selectedLayer,
+            maskView = maskView,
+            busy = layerBusy,
+            message = layerMessage,
+            onSelect = viewModel::selectLayer,
+            onAddPicture = {
+                layerPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onAddPhotoCopy = viewModel::addPhotoCopy,
+            onDuplicate = viewModel::duplicateSelectedLayer,
+            onDelete = viewModel::deleteSelectedLayer,
+            onMove = viewModel::moveSelectedLayer,
+            onMaskView = viewModel::setMaskView,
+            onStroke = viewModel::onLayerMaskStroke,
+            onSelection = viewModel::onLayerSelection,
+            onColorRange = viewModel::onLayerColorRange,
+            onPickColor = viewModel::pickLayerColor,
+            thumbnail = viewModel::layerThumbnail,
+            onDismissMessage = viewModel::dismissLayerMessage,
+        )
+    }
 
     val retouch = remember(retouchBusy, retouchMessage, viewModel) {
         RetouchController(
@@ -120,6 +155,7 @@ fun EditorScreen(
         luts = luts,
         filterThumbnails = filterThumbnails,
         retouch = retouch,
+        layers = layers,
     )
 
     ExportDialog(
@@ -154,6 +190,7 @@ fun EditorContent(
     luts: LutController = LutController.None,
     filterThumbnails: FilterThumbnails? = null,
     retouch: RetouchController = RetouchController.None,
+    layers: LayerController = LayerController.None,
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -193,6 +230,7 @@ fun EditorContent(
                 luts = luts,
                 filterThumbnails = filterThumbnails,
                 retouch = retouch,
+                layers = layers,
                 // The colour and effects panels scroll inside this, so the photo always keeps most of the screen.
                 panelMaxHeight = (maxHeight * 0.42f).coerceAtLeast(200.dp),
             )
@@ -211,6 +249,7 @@ private fun ReadyEditor(
     luts: LutController,
     filterThumbnails: FilterThumbnails?,
     retouch: RetouchController,
+    layers: LayerController,
     panelMaxHeight: Dp,
 ) {
     // Kept as plain ints so they survive rotation without a custom saver.
@@ -219,11 +258,29 @@ private fun ReadyEditor(
     val colorSelection = rememberColorSelection()
     val effectsSelection = rememberEffectsSelection()
     val retouchSelection = rememberRetouchSelection()
+    val layerSelection = rememberLayerSelection()
     val tab = EditorTab.entries[tabIndex.coerceIn(0, EditorTab.entries.lastIndex)]
     val kind = AdjustmentKind.entries[kindIndex.coerceIn(0, AdjustmentKind.entries.lastIndex)]
     val cropping = state.document.isCropping
     // Only while the Retus tab is open does the photo take brush strokes.
     val painting = tab == EditorTab.RETOUCH && !cropping
+    // Likewise the Layer tab: the photo then moves layers and takes mask strokes.
+    val layering = tab == EditorTab.LAYERS && !cropping
+
+    // The red tint over what a mask hides is for painting it; it never stays on once the tab is left.
+    LaunchedEffect(layering) {
+        if (!layering && layers.maskView) layers.onMaskView(false)
+    }
+
+    layers.message?.let { message ->
+        AlertDialog(
+            onDismissRequest = layers.onDismissMessage,
+            text = { Text(message.text()) },
+            confirmButton = {
+                TextButton(onClick = layers.onDismissMessage) { Text(stringResource(R.string.action_close)) }
+            },
+        )
+    }
 
     retouch.message?.let { message ->
         AlertDialog(
@@ -239,7 +296,11 @@ private fun ReadyEditor(
         Row(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(state, roomForTitle, onAction, onBack, onExport)
-                PreviewArea(state, onAction, Modifier.weight(1f).fillMaxWidth(), if (painting) retouchSelection else null, retouch)
+                PreviewArea(
+                    state, onAction, Modifier.weight(1f).fillMaxWidth(),
+                    if (painting) retouchSelection else null, retouch,
+                    if (layering) layerSelection else null, layers,
+                )
             }
             Column(
                 modifier = Modifier
@@ -250,7 +311,7 @@ private fun ReadyEditor(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Controls(
                         state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
-                        effectsSelection, filterThumbnails, retouchSelection, retouch, onAction,
+                        effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers, onAction,
                         landscape = true, panelMaxHeight = panelMaxHeight,
                     )
                 }
@@ -262,7 +323,11 @@ private fun ReadyEditor(
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
             TopBar(state, roomForTitle, onAction, onBack, onExport)
-            PreviewArea(state, onAction, Modifier.weight(1f).fillMaxWidth(), if (painting) retouchSelection else null, retouch)
+            PreviewArea(
+                state, onAction, Modifier.weight(1f).fillMaxWidth(),
+                if (painting) retouchSelection else null, retouch,
+                if (layering) layerSelection else null, layers,
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -271,7 +336,7 @@ private fun ReadyEditor(
             ) {
                 Controls(
                     state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
-                    effectsSelection, filterThumbnails, retouchSelection, retouch, onAction,
+                    effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers, onAction,
                     landscape = false, panelMaxHeight = panelMaxHeight,
                 )
                 if (!cropping) {
@@ -370,11 +435,27 @@ private fun PreviewArea(
     /** Non-null while the Retus tab is open: the photo then takes brush strokes. */
     retouchSelection: RetouchSelection?,
     retouch: RetouchController,
+    /** Non-null while the Layer tab is open: the photo then moves layers and takes mask strokes. */
+    layerSelection: LayerSelection?,
+    layers: LayerController,
 ) {
     val document = state.document
     Box(modifier = modifier.background(AppColors.Canvas)) {
         Crossfade(targetState = document.isCropping, label = "preview") { cropping ->
-            if (retouchSelection != null && !cropping) {
+            if (layerSelection != null && !cropping) {
+                LayerCanvas(
+                    bitmap = state.display,
+                    logicalWidth = state.preview.width,
+                    logicalHeight = state.preview.height,
+                    version = state.displayVersion,
+                    orientation = document.state.orientation,
+                    layers = document.effectiveState.layers,
+                    selection = layerSelection,
+                    controller = layers,
+                    onAction = onAction,
+                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                )
+            } else if (retouchSelection != null && !cropping) {
                 RetouchCanvas(
                     bitmap = state.display,
                     logicalWidth = state.preview.width,
@@ -413,6 +494,7 @@ private fun PreviewArea(
         val banner = when {
             state.previewWarning -> R.string.adjust_preview_failed
             state.lutMissing -> R.string.lut_missing
+            state.missingLayers.isNotEmpty() -> R.string.layer_missing
             else -> null
         }
         if (banner != null) {
@@ -432,7 +514,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH }
+private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS }
 
 @Composable
 private fun Controls(
@@ -446,6 +528,8 @@ private fun Controls(
     filterThumbnails: FilterThumbnails?,
     retouchSelection: RetouchSelection,
     retouch: RetouchController,
+    layerSelection: LayerSelection,
+    layers: LayerController,
     onAction: (EditAction) -> Unit,
     landscape: Boolean,
     panelMaxHeight: Dp,
@@ -458,6 +542,7 @@ private fun Controls(
         tab == EditorTab.COLOR -> PanelMode.COLOR
         tab == EditorTab.EFFECTS -> PanelMode.EFFECTS
         tab == EditorTab.RETOUCH -> PanelMode.RETOUCH
+        tab == EditorTab.LAYERS -> PanelMode.LAYERS
         else -> PanelMode.TRANSFORM
     }
     AnimatedContent(
@@ -497,6 +582,15 @@ private fun Controls(
                 selection = retouchSelection,
                 retouch = document.state.retouch,
                 controller = retouch,
+                onAction = onAction,
+                landscape = landscape,
+                maxHeight = panelMaxHeight,
+            )
+            PanelMode.LAYERS -> LayerPanel(
+                selection = layerSelection,
+                layers = document.effectiveState.layers,
+                missing = state.missingLayers,
+                controller = layers,
                 onAction = onAction,
                 landscape = landscape,
                 maxHeight = panelMaxHeight,

@@ -16,6 +16,7 @@ import com.fatih.photoeditor.domain.export.MemoryPlanner
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.geometry.RenderPlan
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.domain.model.LayerSource
 import com.fatih.photoeditor.domain.retouch.RetouchRenderer
 import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.domain.adjust.RenderSpec
@@ -23,6 +24,7 @@ import com.fatih.photoeditor.engine.BitmapSurface
 import com.fatih.photoeditor.engine.EffectsRenderer
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.GeometryRenderer
+import com.fatih.photoeditor.engine.LayerExporter
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.engine.SourceInfo
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +40,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class ExportStep { DECODING, RETOUCHING, RENDERING, ADJUSTING, SAVING }
+enum class ExportStep { DECODING, RETOUCHING, LAYERING, RENDERING, ADJUSTING, SAVING }
 
 /** Size the export will have; [reducedForMemory] means the device cannot do full size. */
 data class ExportSize(val width: Int, val height: Int, val reducedForMemory: Boolean)
@@ -63,6 +65,7 @@ class ImageExporter(
     private val decoder: PhotoDecoder,
     private val memory: DeviceMemory,
     private val luts: LutStore,
+    private val layerExporter: LayerExporter,
 ) {
 
     fun plannedSize(info: SourceInfo, state: EditState): ExportSize {
@@ -114,20 +117,30 @@ class ImageExporter(
         )
 
     private fun sampleFor(info: SourceInfo, state: EditState, plan: RenderPlan): Int {
-        val retouched = !state.retouch.isNone
-        val needsCopy = retouched ||
+        val whole = !state.retouch.isNone || state.layers.shown.isNotEmpty()
+        val needsCopy = whole ||
             !info.exifOrientation.then(state.orientation).isIdentity ||
             !state.hasNoPixelEdits
-        // Retouching is placed on the whole photo, so the whole photo has to fit, not only the crop.
-        val width = if (retouched) info.rawWidth else plan.sourceRect.width
-        val height = if (retouched) info.rawHeight else plan.sourceRect.height
+        // Retouching and layers are placed on the whole photo, so the whole photo has to fit, not only the crop.
+        val width = if (whole) info.rawWidth else plan.sourceRect.width
+        val height = if (whole) info.rawHeight else plan.sourceRect.height
+        // A layer that is a copy of the photo needs one more picture's worth of memory.
+        val extraCopy = if (state.layers.shown.any { it.source is LayerSource.BaseCopy }) 1 else 0
         return MemoryPlanner.exportSampleSize(
             width = width,
             height = height,
-            bitmapCopies = if (needsCopy) 2 else 1,
-            budgetBytes = memory.exportBudgetBytes(),
+            bitmapCopies = (if (needsCopy) 2 else 1) + extraCopy,
+            budgetBytes = (memory.exportBudgetBytes() - layerReserveBytes(state))
+                .coerceAtLeast(MemoryPlanner.MIN_BUDGET_BYTES),
         )
     }
+
+    /** What the largest layer picture needs while it is laid on: its colours and its mask. */
+    private fun layerReserveBytes(state: EditState): Long =
+        state.layers.shown.maxOfOrNull {
+            val source = it.source
+            if (source is LayerSource.Image) source.width.toLong() * source.height * 5 else 0L
+        } ?: 0L
 
     private suspend fun renderOutput(
         uri: Uri,
@@ -137,7 +150,7 @@ class ImageExporter(
         sample: Int,
         onStep: (ExportStep) -> Unit,
     ): Bitmap {
-        val geometric = if (state.retouch.isNone) {
+        val geometric = if (state.retouch.isNone && state.layers.shown.isEmpty()) {
             renderTurned(uri, info, state, settings, sample, onStep)
         } else {
             renderRetouched(uri, info, state, settings, sample, onStep)
@@ -200,9 +213,10 @@ class ImageExporter(
     }
 
     /**
-     * With retouching: the whole photo is decoded and made upright (the camera's rotation only, the same
-     * photo the editor shows), the brush strokes are painted onto it in place, and only then the
-     * person's own turning and cropping are applied. At most two copies of the picture exist at once.
+     * With retouching or layers: the whole photo is decoded and made upright (the camera's rotation only,
+     * the same photo the editor shows), the brush strokes are painted onto it in place, the layers are laid
+     * on it, and only then the person's own turning and cropping are applied. At most two copies of the
+     * picture exist at once (three with a layer that is a copy of the photo).
      */
     private suspend fun renderRetouched(
         uri: Uri,
@@ -229,9 +243,16 @@ class ImageExporter(
             upright = copy
         }
 
-        onStep(ExportStep.RETOUCHING)
-        val job = currentCoroutineContext()[Job]
-        RetouchRenderer.apply(BitmapSurface(upright), state.retouch, checkCancelled = { job?.ensureActive() })
+        if (!state.retouch.isNone) {
+            onStep(ExportStep.RETOUCHING)
+            val job = currentCoroutineContext()[Job]
+            RetouchRenderer.apply(BitmapSurface(upright), state.retouch, checkCancelled = { job?.ensureActive() })
+        }
+        if (state.layers.shown.isNotEmpty()) {
+            onStep(ExportStep.LAYERING)
+            // A layer whose picture is gone is left out, as the editor says it is.
+            layerExporter.apply(upright, state.layers)
+        }
 
         onStep(ExportStep.RENDERING)
         val remaining = EditState(state.orientation, state.crop)

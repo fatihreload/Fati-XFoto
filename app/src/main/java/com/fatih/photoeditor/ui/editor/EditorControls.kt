@@ -182,7 +182,7 @@ private fun ApplyButton(onAction: (EditAction) -> Unit) {
 }
 
 /** The groups of tools. The order is the order of the tab buttons. */
-enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH }
+enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS }
 
 private data class TabSpec(val tab: EditorTab, val icon: Int, val label: Int)
 
@@ -192,10 +192,11 @@ private val tabSpecs = listOf(
     TabSpec(EditorTab.COLOR, R.drawable.ic_color, R.string.tab_color),
     TabSpec(EditorTab.EFFECTS, R.drawable.ic_effects, R.string.tab_effects),
     TabSpec(EditorTab.RETOUCH, R.drawable.ic_retouch, R.string.tab_retouch),
+    TabSpec(EditorTab.LAYERS, R.drawable.ic_layers, R.string.tab_layers),
 )
 
 /** The narrowest a tab may get; when they do not all fit, the row scrolls sideways. */
-private val MIN_TAB_WIDTH = 68.dp
+private val MIN_TAB_WIDTH = 56.dp
 
 @Composable
 fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Modifier = Modifier) {
@@ -239,7 +240,7 @@ private fun TabButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // Icon above the label, so five tabs stay narrow; the row scrolls where they still do not fit.
+    // Icon above the label, so six tabs stay narrow; the row scrolls where they still do not fit.
     Column(
         modifier = modifier
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
@@ -254,7 +255,7 @@ private fun TabButton(
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -11,7 +11,14 @@ import com.fatih.photoeditor.domain.model.CropRect
 import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.domain.model.EffectKind
 import com.fatih.photoeditor.domain.model.Effects
+import com.fatih.photoeditor.domain.layers.LayerGeometry
+import com.fatih.photoeditor.domain.model.BlendMode
 import com.fatih.photoeditor.domain.model.FilterSelection
+import com.fatih.photoeditor.domain.model.LayerMask
+import com.fatih.photoeditor.domain.model.LayerSource
+import com.fatih.photoeditor.domain.model.LayerTransform
+import com.fatih.photoeditor.domain.model.Layers
+import com.fatih.photoeditor.domain.model.MaskOp
 import com.fatih.photoeditor.domain.model.Retouch
 import com.fatih.photoeditor.domain.model.RetouchOp
 
@@ -96,6 +103,45 @@ sealed interface EditAction {
 
     /** All retouching removed as one undo step; everything else is kept. */
     data object ResetRetouch : EditAction
+
+    /**
+     * Stage 6: a new layer on top, as large as fits the photo and in its middle, as one undo step.
+     * Ignored when there are already [Layers.MAX_LAYERS]; check [Layers.canAddLayer] to tell the person.
+     */
+    data class AddLayer(val source: LayerSource) : EditAction
+
+    /** A copy of a layer right above it, with its mask, opacity and blend mode. */
+    data class DuplicateLayer(val id: String) : EditAction
+    data class DeleteLayer(val id: String) : EditAction
+
+    /** Moves a layer [offset] places up (positive) or down (negative). */
+    data class MoveLayer(val id: String, val offset: Int) : EditAction
+    data class SetLayerVisible(val id: String, val visible: Boolean) : EditAction
+    data class SetLayerBlend(val id: String, val blend: BlendMode) : EditAction
+
+    /** Mirrors a layer, as one undo step. */
+    data class FlipLayer(val id: String, val horizontal: Boolean) : EditAction
+
+    /** A layer back to the middle of the photo, as large as fits, upright and not mirrored. */
+    data class ResetLayerTransform(val id: String) : EditAction
+
+    /**
+     * An opacity slider or a move, pinch or twist is going on. Like [AdjustLive]: shown at once, outside
+     * the undo history until [LayerCommit].
+     */
+    data class LayerOpacityLive(val id: String, val opacity: Int) : EditAction
+    data class LayerTransformLive(val id: String, val transform: LayerTransform) : EditAction
+    data object LayerCommit : EditAction
+
+    /** Gives a layer a mask that shows all of it, or none of it. Ignored when it has one already. */
+    data class AddMask(val id: String, val hideAll: Boolean) : EditAction
+
+    /** One more step on a layer's mask (a brush stroke, a selection, a colour range, invert) as one undo step. */
+    data class AddMaskOp(val id: String, val op: MaskOp) : EditAction
+    data class RemoveMask(val id: String) : EditAction
+
+    /** Every layer removed as one undo step; the photo and the other edits are kept. */
+    data object ResetLayers : EditAction
 }
 
 /** The complete editing session for one photo, as an immutable value. */
@@ -108,6 +154,7 @@ data class EditorDocument(
     val gradeDraft: ColorGrading? = null,
     val effectsDraft: Effects? = null,
     val filterStrengthDraft: Int? = null,
+    val layersDraft: Layers? = null,
 ) {
     val state: EditState get() = history.present
     val isCropping: Boolean get() = cropDraft != null
@@ -128,9 +175,13 @@ data class EditorDocument(
             return filterStrengthDraft?.let { chosen.copy(strength = it) } ?: chosen
         }
 
+    /** What the layer controls show: the opacity or position being dragged, otherwise the committed layers. */
+    val effectiveLayers: Layers get() = layersDraft ?: state.layers
+
     /** Whether something is being dragged right now (the preview then renders at reduced size). */
     val isDragging: Boolean
-        get() = adjustDraft != null || gradeDraft != null || effectsDraft != null || filterStrengthDraft != null
+        get() = adjustDraft != null || gradeDraft != null || effectsDraft != null || filterStrengthDraft != null ||
+            layersDraft != null
 
     /** What the preview should draw. */
     val effectiveState: EditState
@@ -142,6 +193,7 @@ data class EditorDocument(
                 grading = effectiveGrading,
                 effects = effectiveEffects,
                 filter = effectiveFilter,
+                layers = effectiveLayers,
             )
         }
 
@@ -192,6 +244,48 @@ data class EditorDocument(
             if (state.retouch.canAdd(action.op)) commit(state.copy(retouch = state.retouch.plus(action.op))) else this
         EditAction.ResetRetouch ->
             if (state.retouch.isNone) this else commit(state.copy(retouch = Retouch.None))
+        is EditAction.AddLayer -> addLayer(action.source)
+        is EditAction.DuplicateLayer -> commitLayers(state.layers.duplicated(action.id))
+        is EditAction.DeleteLayer -> commitLayers(state.layers.removed(action.id))
+        is EditAction.MoveLayer -> commitLayers(state.layers.moved(action.id, action.offset))
+        is EditAction.SetLayerVisible ->
+            commitLayers(state.layers.changed(action.id) { it.copy(visible = action.visible) })
+        is EditAction.SetLayerBlend ->
+            commitLayers(state.layers.changed(action.id) { it.copy(blend = action.blend) })
+        is EditAction.FlipLayer -> commitLayers(
+            state.layers.changed(action.id) {
+                val t = it.transform
+                it.copy(transform = if (action.horizontal) t.copy(flipH = !t.flipH) else t.copy(flipV = !t.flipV))
+            },
+        )
+        is EditAction.ResetLayerTransform -> commitLayers(
+            state.layers.changed(action.id) { it.copy(transform = fittedTransform(it.source)) },
+        )
+        is EditAction.LayerOpacityLive ->
+            layerDraft(effectiveLayers.changed(action.id) { it.copy(opacity = action.opacity.coerceIn(0, 100)) })
+        is EditAction.LayerTransformLive ->
+            if (action.transform.isValid) {
+                layerDraft(effectiveLayers.changed(action.id) { it.copy(transform = action.transform) })
+            } else {
+                this
+            }
+        EditAction.LayerCommit -> layersDraft?.let { commitLayers(it) } ?: this
+        is EditAction.AddMask ->
+            if (state.layers.find(action.id)?.mask != null) {
+                this
+            } else {
+                commitLayers(state.layers.changed(action.id) { it.copy(mask = LayerMask(action.hideAll)) })
+            }
+        is EditAction.AddMaskOp ->
+            if (state.layers.canAddMaskOp(action.id, action.op)) {
+                commitLayers(state.layers.changed(action.id) { it.copy(mask = (it.mask ?: LayerMask()).plus(action.op)) })
+            } else {
+                this
+            }
+        is EditAction.RemoveMask ->
+            commitLayers(state.layers.changed(action.id) { it.copy(mask = null) })
+        EditAction.ResetLayers ->
+            if (state.layers.isNone) this else commit(state.copy(layers = Layers.None))
         is EditAction.SelectAspect,
         is EditAction.DragCrop,
         EditAction.ResetCrop,
@@ -249,14 +343,56 @@ data class EditorDocument(
             EditAction.FilterStrengthCommit,
             is EditAction.AddRetouch,
             EditAction.ResetRetouch,
+            is EditAction.AddLayer,
+            is EditAction.DuplicateLayer,
+            is EditAction.DeleteLayer,
+            is EditAction.MoveLayer,
+            is EditAction.SetLayerVisible,
+            is EditAction.SetLayerBlend,
+            is EditAction.FlipLayer,
+            is EditAction.ResetLayerTransform,
+            is EditAction.LayerOpacityLive,
+            is EditAction.LayerTransformLive,
+            EditAction.LayerCommit,
+            is EditAction.AddMask,
+            is EditAction.AddMaskOp,
+            is EditAction.RemoveMask,
+            EditAction.ResetLayers,
             -> this
         }
 
     private fun withoutDrafts(): EditorDocument =
-        copy(adjustDraft = null, gradeDraft = null, effectsDraft = null, filterStrengthDraft = null)
+        copy(adjustDraft = null, gradeDraft = null, effectsDraft = null, filterStrengthDraft = null, layersDraft = null)
 
     private fun commit(next: EditState): EditorDocument =
-        copy(history = history.push(next), adjustDraft = null, gradeDraft = null, effectsDraft = null, filterStrengthDraft = null)
+        copy(
+            history = history.push(next),
+            adjustDraft = null,
+            gradeDraft = null,
+            effectsDraft = null,
+            filterStrengthDraft = null,
+            layersDraft = null,
+        )
+
+    private fun commitLayers(layers: Layers): EditorDocument =
+        if (layers == state.layers) withoutDrafts() else commit(state.copy(layers = layers))
+
+    /** The layers being dragged, or no draft at all when the change did not take. */
+    private fun layerDraft(layers: Layers): EditorDocument =
+        if (layers == effectiveLayers) this else copy(layersDraft = layers)
+
+    /** Where a new layer goes: as large as fits and in the middle. A copy of the photo is the photo's own size. */
+    private fun fittedTransform(source: LayerSource): LayerTransform = when (source) {
+        is LayerSource.Image -> LayerGeometry.fit(imageWidth, imageHeight, source.width, source.height)
+        LayerSource.BaseCopy -> LayerTransform()
+    }
+
+    private fun addLayer(source: LayerSource): EditorDocument {
+        if (source is LayerSource.Image && !source.isValid) return this
+        val layers = state.layers
+        if (!layers.canAddLayer) return this
+        return commitLayers(layers.added(source, fittedTransform(source)))
+    }
 
     private fun commitFilterStrength(): EditorDocument {
         val strength = filterStrengthDraft ?: return this

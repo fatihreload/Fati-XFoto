@@ -27,4 +27,31 @@ object NormalizedGeometry {
             (t.skewX * dx + t.scaleY * dy).coerceIn(0f, 1f),
         )
     }
+
+    /** Like [toUpright] but not held inside the picture: a position a little beyond its edge stays beyond it. */
+    fun toUprightRaw(orientation: Orientation, x: Float, y: Float): Pair<Float, Float> {
+        val t = RenderGeometry.plan(1, 1, EditState(orientation = orientation)).transform
+        val dx = x - t.transX
+        val dy = y - t.transY
+        return (t.scaleX * dx + t.skewY * dy) to (t.skewX * dx + t.scaleY * dy)
+    }
+
+    /**
+     * A movement on the turned picture, given as fractions of its width and height, as the movement on
+     * the upright photo, in fractions of the photo's width and height.
+     */
+    fun vectorToUpright(orientation: Orientation, dx: Float, dy: Float): Pair<Float, Float> {
+        val t = RenderGeometry.plan(1, 1, EditState(orientation = orientation)).transform
+        return (t.scaleX * dx + t.skewY * dy) to (t.skewX * dx + t.scaleY * dy)
+    }
+
+    /** A turn (a change of angle, clockwise positive) on the turned picture as the turn on the upright photo: mirroring reverses it. */
+    fun rotationToUpright(orientation: Orientation, degrees: Float): Float =
+        if (orientation.mirrored) -degrees else degrees
+
+    /** Like [toOriented] but not held inside the picture: a position beyond the photo's edge stays beyond it. */
+    fun toOrientedRaw(orientation: Orientation, x: Float, y: Float): Pair<Float, Float> {
+        val t = RenderGeometry.plan(1, 1, EditState(orientation = orientation)).transform
+        return t.mapX(x, y) to t.mapY(x, y)
+    }
 }

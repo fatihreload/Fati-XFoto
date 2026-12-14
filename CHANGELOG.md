@@ -1,5 +1,56 @@
 # Changelog
 
+## Stage 6 - Layers and Masking (0.6.0)
+
+### Ditambahkan
+- Tab **Layer** di editor (tab keenam) sesuai bagian G spesifikasi: tambah layer gambar (Photo Picker) dan "Salinan
+  foto", duplikat, hapus, susun ulang (Naik/Turun), opasitas, 16 blend mode, layer mask, kuas, penghapus, dan alat
+  seleksi (persegi, elips, bebas, rentang warna; tepi halus; balik seleksi). Maksimal 8 layer.
+- Mode **Atur**: satu jari memindahkan layer, dua jari mengubah ukuran dan memutar (titik di antara jari tetap di
+  bawah jari), tombol balik kiri-kanan, balik atas-bawah, kembalikan posisi, bingkai layer di kanvas.
+- Mask berupa daftar langkah, bukan gambar: goresan kuas (ukuran, kekerasan tepi, kekuatan), seleksi dengan tepi halus,
+  rentang warna, dan balik. "Lihat mask" mewarnai merah bagian yang disembunyikan.
+- Mesin layer di `:domain` (tanpa Android): `LayerCompositor` (komposit per pita, sampling bilinear premultiplied,
+  tepi anti-alias, jalur cepat untuk Normal), `Blend` (16 rumus W3C), `MaskRenderer`, `PolygonFill`, `LayerGeometry`,
+  `SelectionShapes`, dan `PointSimplifier`.
+- Model `Layers` / `Layer` / `LayerTransform` / `LayerMask` / `MaskOp` / `BlendMode` di `EditState`; aksi `AddLayer`,
+  `DuplicateLayer`, `DeleteLayer`, `MoveLayer`, `SetLayerVisible`, `SetLayerBlend`, `FlipLayer`, `ResetLayerTransform`,
+  `LayerOpacityLive` / `LayerTransformLive` / `LayerCommit` (draft), `AddMask`, `AddMaskOp`, `RemoveMask`, `ResetLayers`.
+- Di `:app`: `LayerAssetStore` (gambar layer disalin ke penyimpanan privat, dibuat tegak, sampai 2560 px, PNG bila ada
+  transparansi; pembersihan saat aplikasi mulai), `LayersPreview` (cache gambar dan mask bertahap), `LayerExporter`
+  (satu layer setiap kali, empat pita), `BitmapPair`, `LayerPanel`, `LayerCanvas`, dan langkah export "Menempelkan
+  layer...".
+- Ikon `ic_layers`, `ic_eye`, `ic_eye_off`, dan 84 string Indonesia.
+- `NormalizedGeometry`: pemetaan tanpa pembatasan (`toUprightRaw`, `toOrientedRaw`), vektor, dan arah putar, untuk
+  gestur layer yang boleh melewati tepi foto.
+- `docs/stage6/`: contoh 16 blend mode, mask, dan tepi layer pada gambar sintetis, serta hasil benchmark.
+
+### Diubah
+- **Nama aplikasi menjadi "Fati-X Foto"** (`app_name` dan judul README). Package `com.fatih.photoeditor` dan folder
+  export `Pictures/ProfessionalPhotoEditor` sengaja tidak diubah.
+- Format sesi edit menjadi **v6** (layer disimpan); sesi v1 sampai v5 tetap terbaca.
+- Urutan render: foto asli, retus, **layer (pada foto tegak)**, orientasi, crop, lalu pekerjaan piksel Stage 2 sampai 4.
+  `RenderSpec.previewKey` menyertakan layer.
+- Export dengan layer mendecode foto penuh yang bisa ditulis (seperti retus), menempelkan layer, lalu melanjutkan.
+  Perkiraan memori menyisihkan ruang untuk gambar layer terbesar dan satu salinan tambahan untuk layer "Salinan foto".
+- Lebar minimum tab 68 dp menjadi 56 dp dan label tab memakai huruf yang lebih kecil, supaya enam tab muat pada layar
+  360 dp; baris tab tetap bisa digulir bila tidak muat.
+- Tombol Reset di bilah atas juga aktif bila hanya layer yang diubah. Aksi layer diabaikan saat mode crop.
+- Versi aplikasi 0.6.0 (`versionCode` 6).
+
+### Pengujian
+- 508 unit test `:domain` (132 baru), dikompilasi dengan `-Werror`.
+- 57 test instrumented baru (total 191): 27 test UI tab Layer (daftar, tombol, kontrol layer, mask, mode, gestur
+  menggeser, kuas, penghapus, seleksi, pesan, tab saat crop, lanskap), 10 `LayerAssetStoreTest`, 14
+  `LayersPreviewTest`, dan 6 `LayerExporterTest`. Belum dijalankan (lihat README).
+- Benchmark JVM pada 3,1 MP: komposit satu layer 150 sampai 290 ms, membangun mask 22 sampai 45 ms. Kecepatan di HP
+  tidak diukur.
+- Pemeriksaan visual semua blend mode dan jenis mask (`docs/stage6/`).
+
+### Belum diverifikasi
+- Kompilasi Gradle/AGP sungguhan, semua test instrumented, gestur di layar sungguhan (termasuk arah putar dua jari),
+  tampilan enam tab di layar sempit, dan kinerja serta memori di HP.
+
 ## Stage 5 - Professional Retouch (0.5.0)
 
 ### Ditambahkan

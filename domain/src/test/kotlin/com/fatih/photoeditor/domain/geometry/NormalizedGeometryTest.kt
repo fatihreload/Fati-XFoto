@@ -64,4 +64,41 @@ class NormalizedGeometryTest {
             assertEquals(true, q.isValid)
         }
     }
+
+    @Test
+    fun theUnheldMapAgreesInsideThePictureAndKeepsPositionsBeyondItsEdge() {
+        for (o in Grid.allOrientations) {
+            val held = NormalizedGeometry.toUpright(o, 0.3f, 0.8f)
+            val raw = NormalizedGeometry.toUprightRaw(o, 0.3f, 0.8f)
+            assertEquals("$o x", held.x, raw.first, 1e-5f)
+            assertEquals("$o y", held.y, raw.second, 1e-5f)
+            val beyond = NormalizedGeometry.toUprightRaw(o, 1.4f, -0.2f)
+            val outside = beyond.first < 0f || beyond.first > 1f || beyond.second < 0f || beyond.second > 1f
+            assertEquals("$o stays outside", true, outside)
+        }
+    }
+
+    @Test
+    fun aMovementIsTheDifferenceOfTwoPositionsAndAMirrorReversesATurn() {
+        for (o in Grid.allOrientations) {
+            val a = NormalizedGeometry.toUprightRaw(o, 0.2f, 0.3f)
+            val b = NormalizedGeometry.toUprightRaw(o, 0.5f, 0.45f)
+            val v = NormalizedGeometry.vectorToUpright(o, 0.3f, 0.15f)
+            assertEquals("$o dx", b.first - a.first, v.first, 1e-5f)
+            assertEquals("$o dy", b.second - a.second, v.second, 1e-5f)
+            assertEquals("$o turn", if (o.mirrored) -12f else 12f, NormalizedGeometry.rotationToUpright(o, 12f), 0f)
+        }
+    }
+
+    @Test
+    fun theUnheldMapToTheTurnedPictureIsTheInverseOfTheUnheldMapBack() {
+        for (o in Grid.allOrientations) {
+            for ((x, y) in listOf(0.3f to 0.8f, 1.3f to -0.4f, -0.2f to 1.1f)) {
+                val there = NormalizedGeometry.toOrientedRaw(o, x, y)
+                val back = NormalizedGeometry.toUprightRaw(o, there.first, there.second)
+                assertEquals("$o $x,$y x", x, back.first, 1e-5f)
+                assertEquals("$o $x,$y y", y, back.second, 1e-5f)
+            }
+        }
+    }
 }

@@ -2,18 +2,30 @@ package com.fatih.photoeditor
 
 import android.content.Context
 import com.fatih.photoeditor.data.EditSessionStore
+import com.fatih.photoeditor.data.LayerAssetStore
 import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.data.MediaRepository
 import com.fatih.photoeditor.engine.DeviceMemory
+import com.fatih.photoeditor.engine.LayerExporter
 import com.fatih.photoeditor.engine.PhotoDecoder
 import com.fatih.photoeditor.export.ImageExporter
 
 /** Hand-written dependency injection: small, explicit and easy to follow. */
 class AppContainer(context: Context) {
-    private val deviceMemory = DeviceMemory(context)
+    val deviceMemory = DeviceMemory(context)
     val photoDecoder = PhotoDecoder(context, deviceMemory)
     val lutStore = LutStore(context)
-    val imageExporter = ImageExporter(context, photoDecoder, deviceMemory, lutStore)
+    val layerAssets = LayerAssetStore(context)
+    val imageExporter = ImageExporter(context, photoDecoder, deviceMemory, lutStore, LayerExporter(layerAssets))
     val mediaRepository = MediaRepository(context)
     val sessionStore = EditSessionStore(context)
+
+    /**
+     * Deletes layer pictures that no saved edit uses any more. Run once at start: during editing an
+     * undo may still lead back to a picture, so nothing is deleted then.
+     */
+    fun cleanUpLayerPictures() {
+        val keep = sessionStore.recent().flatMap { it.state.layers.assetIds }.toSet()
+        layerAssets.collectGarbage(keep)
+    }
 }
