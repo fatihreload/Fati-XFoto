@@ -203,7 +203,8 @@ private fun CollageContent(
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(AppColors.Background).safeDrawingPadding(),
     ) {
-        val landscape = maxWidth > maxHeight
+        val screenHeight = maxHeight
+        val landscape = maxWidth > screenHeight
         if (state.photos.isEmpty()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 TopBar(state, onBack, onSave)
@@ -229,7 +230,7 @@ private fun CollageContent(
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                         .background(AppColors.Panel),
                 ) {
-                    Panel(state, viewModel, onAdd, Modifier.heightIn(max = (maxHeight * 0.45f).coerceAtLeast(220.dp)))
+                    Panel(state, viewModel, onAdd, Modifier.heightIn(max = (screenHeight * 0.45f).coerceAtLeast(220.dp)))
                 }
             }
         }
