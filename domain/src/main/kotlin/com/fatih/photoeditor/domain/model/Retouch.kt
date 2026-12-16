@@ -18,6 +18,10 @@ enum class RetouchTool(val id: String, val usesSource: Boolean) {
     CLONE("clone", true),
     HEAL("heal", true),
     ERASER("eraser", true),
+    DODGE("dodge", false),
+    BURN("burn", false),
+    LIP_TINT("lip_tint", false),
+    BLUSH("blush", false),
     ;
 
     companion object {

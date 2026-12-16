@@ -250,6 +250,14 @@
     <string name="retouch_tool_clone">Clone</string>
     <string name="retouch_tool_heal">Healing</string>
     <string name="retouch_tool_eraser">Hapus objek</string>
+    <string name="retouch_tool_dodge">Terangkan (Dodge)</string>
+    <string name="retouch_tool_burn">Gelapkan (Burn)</string>
+    <string name="retouch_tool_lip_tint">Warna bibir</string>
+    <string name="retouch_tool_blush">Blush / perona pipi</string>
+    <string name="retouch_hint_dodge">Gosok area untuk menerangkan midtone secara lembut. Highlight dan bayangan pekat lebih terlindungi.</string>
+    <string name="retouch_hint_burn">Gosok area untuk menggelapkan midtone secara lokal tanpa langsung menghancurkan detail bayangan.</string>
+    <string name="retouch_hint_lip_tint">Gosok area bibir untuk menambahkan rona merah muda secara halus. Hasil bergantung pada warna asli foto.</string>
+    <string name="retouch_hint_blush">Gosok pipi untuk menambahkan rona blush lembut pada warna kulit yang terdeteksi.</string>
     <string name="retouch_hint_smooth">Gosok kulit untuk memperhalusnya. Tepi tajam seperti alis dan rambut tetap terjaga.</string>
     <string name="retouch_hint_acne">Gosok area pipi atau dahi. Bintik merah kecil dideteksi dan ditutup dengan kulit di sekitarnya; area merah yang luas dibiarkan.</string>
     <string name="retouch_hint_blemish">Ketuk atau gosok pada noda. Penggantinya dicari otomatis di kulit bersih di dekatnya.</string>

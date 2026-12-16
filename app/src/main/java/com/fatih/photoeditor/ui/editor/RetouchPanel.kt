@@ -106,6 +106,8 @@ class RetouchSelection internal constructor(
             RetouchTool.CLONE -> 30
             RetouchTool.HEAL -> 25
             RetouchTool.ERASER -> 30
+            RetouchTool.DODGE, RetouchTool.BURN -> 24
+            RetouchTool.LIP_TINT, RetouchTool.BLUSH -> 18
         }
 
         fun defaultStrength(tool: RetouchTool): Int = when (tool) {
@@ -113,6 +115,8 @@ class RetouchSelection internal constructor(
             RetouchTool.ACNE -> 80
             RetouchTool.TEETH -> 70
             RetouchTool.BLEMISH, RetouchTool.CLONE, RetouchTool.HEAL, RetouchTool.ERASER -> 100
+            RetouchTool.DODGE, RetouchTool.BURN -> 55
+            RetouchTool.LIP_TINT, RetouchTool.BLUSH -> 45
         }
     }
 }
@@ -282,6 +286,10 @@ private fun RetouchTool.label(): String = stringResource(
         RetouchTool.CLONE -> R.string.retouch_tool_clone
         RetouchTool.HEAL -> R.string.retouch_tool_heal
         RetouchTool.ERASER -> R.string.retouch_tool_eraser
+        RetouchTool.DODGE -> R.string.retouch_tool_dodge
+        RetouchTool.BURN -> R.string.retouch_tool_burn
+        RetouchTool.LIP_TINT -> R.string.retouch_tool_lip_tint
+        RetouchTool.BLUSH -> R.string.retouch_tool_blush
     },
 )
 
@@ -296,6 +304,10 @@ private fun RetouchTool.hint(): Int = when (this) {
     RetouchTool.CLONE -> R.string.retouch_hint_clone
     RetouchTool.HEAL -> R.string.retouch_hint_heal
     RetouchTool.ERASER -> R.string.retouch_hint_eraser
+    RetouchTool.DODGE -> R.string.retouch_hint_dodge
+    RetouchTool.BURN -> R.string.retouch_hint_burn
+    RetouchTool.LIP_TINT -> R.string.retouch_hint_lip_tint
+    RetouchTool.BLUSH -> R.string.retouch_hint_blush
 }
 
 /** The message for [RetouchMessage], shown in a dialog by the editor. */

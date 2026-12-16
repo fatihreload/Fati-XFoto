@@ -67,7 +67,7 @@ object RetouchRenderer {
         RetouchTool.EYES -> DetailTools.eyeHalo(scale)
         RetouchTool.ACNE -> AcneTool.halo(scale)
         RetouchTool.FACE -> SkinTools.faceHalo(scale, strength, faceSize)
-        RetouchTool.CLONE -> 1
+        RetouchTool.CLONE, RetouchTool.DODGE, RetouchTool.BURN, RetouchTool.LIP_TINT, RetouchTool.BLUSH -> 1
         RetouchTool.BLEMISH, RetouchTool.HEAL, RetouchTool.ERASER -> PatchTools.healHalo(max(core.width, core.height))
     }
 
@@ -160,6 +160,10 @@ object RetouchRenderer {
                 RetouchTool.ACNE -> AcneTool.apply(region)
                 RetouchTool.FACE -> SkinTools.face(region, faceSize)
                 RetouchTool.CLONE -> PatchTools.clone(region)
+                RetouchTool.DODGE -> DetailTools.dodge(region)
+                RetouchTool.BURN -> DetailTools.burn(region)
+                RetouchTool.LIP_TINT -> DetailTools.lipTint(region)
+                RetouchTool.BLUSH -> DetailTools.blush(region)
                 RetouchTool.BLEMISH, RetouchTool.HEAL, RetouchTool.ERASER -> PatchTools.heal(region)
             }
 

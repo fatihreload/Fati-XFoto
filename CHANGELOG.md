@@ -1,3 +1,9 @@
+## Retouch expansion — Fati-X Foto
+
+- Added four brush retouch tools: Dodge, Burn, Lip Tint, and Blush.
+- Added local pixel rendering for each tool, with brush coverage and strength controls.
+- Added Indonesian labels and usage hints; existing retouch operations and saved IDs remain unchanged.
+
 # Stage 10 – Fati-X Foto: menu completeness update
 
 - Added direct **Selective Color** entry in Color Grading, opening the existing HSL editor.

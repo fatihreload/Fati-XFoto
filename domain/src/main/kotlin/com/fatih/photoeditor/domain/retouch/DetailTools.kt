@@ -127,4 +127,68 @@ internal object DetailTools {
             r.out[i] = pack(p, nr, ng, nb)
         }
     }
+
+    /** Gently lifts midtones under the brush while protecting highlights and deep shadows. */
+    fun dodge(r: Region) {
+        for (i in r.pixels.indices) {
+            val cover = r.cover[i]
+            if (cover <= 0f) continue
+            val p = r.pixels[i]
+            val y = RetouchMath.luma(p)
+            val midtone = smoothstep(12f, 55f, y) * (1f - smoothstep(205f, 248f, y))
+            val amount = cover * r.strength * 0.42f * midtone
+            if (amount <= 0f) continue
+            val lift = (255f - y) * amount
+            r.out[i] = pack(p, RetouchMath.red(p) + lift, RetouchMath.green(p) + lift, RetouchMath.blue(p) + lift)
+        }
+    }
+
+    /** Darkens midtones locally without crushing the deepest shadows. */
+    fun burn(r: Region) {
+        for (i in r.pixels.indices) {
+            val cover = r.cover[i]
+            if (cover <= 0f) continue
+            val p = r.pixels[i]
+            val y = RetouchMath.luma(p)
+            val midtone = smoothstep(18f, 65f, y) * (1f - smoothstep(210f, 250f, y))
+            val amount = cover * r.strength * 0.38f * midtone
+            if (amount <= 0f) continue
+            val factor = 1f - amount
+            r.out[i] = pack(p, RetouchMath.red(p) * factor, RetouchMath.green(p) * factor, RetouchMath.blue(p) * factor)
+        }
+    }
+
+    /** Adds a restrained rose tint only to red/magenta pixels, helping keep surrounding skin natural. */
+    fun lipTint(r: Region) {
+        for (i in r.pixels.indices) {
+            val cover = r.cover[i]
+            if (cover <= 0f) continue
+            val p = r.pixels[i]
+            val red = RetouchMath.red(p).toFloat()
+            val green = RetouchMath.green(p).toFloat()
+            val blue = RetouchMath.blue(p).toFloat()
+            val redGate = smoothstep(1.08f, 1.28f, red / max(1f, green))
+            val blueGate = 1f - smoothstep(0.88f, 1.08f, blue / max(1f, red))
+            val chroma = smoothstep(18f, 42f, red - green)
+            val amount = cover * r.strength * 0.22f * redGate * blueGate * chroma
+            if (amount <= 0f) continue
+            r.out[i] = pack(p, red + 22f * amount, green - 5f * amount, blue + 10f * amount)
+        }
+    }
+
+    /** Adds a soft warm blush; the skin-colour gate avoids painting strongly coloured objects. */
+    fun blush(r: Region) {
+        for (i in r.pixels.indices) {
+            val cover = r.cover[i]
+            if (cover <= 0f) continue
+            val p = r.pixels[i]
+            val skin = skinWeight(p)
+            val y = RetouchMath.luma(p)
+            val midtone = smoothstep(28f, 65f, y) * (1f - smoothstep(220f, 250f, y))
+            val amount = cover * r.strength * 0.24f * skin * midtone
+            if (amount <= 0f) continue
+            r.out[i] = pack(p, RetouchMath.red(p) + 24f * amount, RetouchMath.green(p) - 3f * amount, RetouchMath.blue(p) + 5f * amount)
+        }
+    }
+
 }
