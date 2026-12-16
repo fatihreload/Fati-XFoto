@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,10 +20,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.DialogProperties
 import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.export.ExportFormat
 import com.fatih.photoeditor.domain.export.ExportSettings
+import com.fatih.photoeditor.domain.export.ExportResolution
 import com.fatih.photoeditor.export.ExportSize
 import com.fatih.photoeditor.export.ExportStep
 import com.fatih.photoeditor.ui.components.Pill
@@ -145,9 +149,65 @@ private fun ExportOptions(
                     ExportSettings.MAX_QUALITY.toFloat(),
             )
         } else {
-            Text(text = stringResource(R.string.export_png_note), color = secondary)
+            Text(
+                text = stringResource(if (settings.format.name == "PNG") R.string.export_png_note else R.string.export_webp_note),
+                color = secondary,
+            )
         }
-        Text(text = stringResource(R.string.export_resolution, size.width, size.height))
+        Text(stringResource(R.string.export_resolution_mode), style = MaterialTheme.typography.labelLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(ExportResolution.ORIGINAL, ExportResolution.LARGE_4096).forEach { resolution ->
+                    Pill(
+                        text = if (resolution == ExportResolution.ORIGINAL) stringResource(R.string.export_original) else "4096 px",
+                        selected = settings.resolution == resolution,
+                        onClick = { onSettingsChange(settings.copy(resolution = resolution)) },
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(ExportResolution.STANDARD_2048, ExportResolution.CUSTOM).forEach { resolution ->
+                    Pill(
+                        text = if (resolution == ExportResolution.STANDARD_2048) "2048 px" else stringResource(R.string.export_custom),
+                        selected = settings.resolution == resolution,
+                        onClick = { onSettingsChange(settings.copy(resolution = resolution)) },
+                    )
+                }
+            }
+        }
+        if (settings.resolution == ExportResolution.CUSTOM) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = settings.customWidth.toString(),
+                    onValueChange = { value ->
+                        val parsed = value.filter(Char::isDigit).take(5).toIntOrNull()
+                        if (parsed != null && parsed in ExportSettings.MIN_CUSTOM_EDGE..ExportSettings.MAX_CUSTOM_EDGE &&
+                            parsed.toLong() * settings.customHeight <= ExportSettings.MAX_CUSTOM_PIXELS
+                        ) onSettingsChange(settings.copy(customWidth = parsed))
+                    },
+                    label = { Text(stringResource(R.string.export_width)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = settings.customHeight.toString(),
+                    onValueChange = { value ->
+                        val parsed = value.filter(Char::isDigit).take(5).toIntOrNull()
+                        if (parsed != null && parsed in ExportSettings.MIN_CUSTOM_EDGE..ExportSettings.MAX_CUSTOM_EDGE &&
+                            parsed.toLong() * settings.customWidth <= ExportSettings.MAX_CUSTOM_PIXELS
+                        ) onSettingsChange(settings.copy(customHeight = parsed))
+                    },
+                    label = { Text(stringResource(R.string.export_height)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(stringResource(R.string.export_custom_limit), color = secondary, style = MaterialTheme.typography.bodySmall)
+        }
+        val output = settings.outputDimensions(size.width, size.height)
+        Text(text = stringResource(R.string.export_resolution, output.width, output.height))
         if (size.reducedForMemory) {
             Text(
                 text = stringResource(R.string.export_resolution_reduced),
@@ -171,7 +231,7 @@ private fun ExportProgress(step: ExportStep) {
         ExportStep.RENDERING -> R.string.export_step_rendering to 0.5f
         ExportStep.ADJUSTING -> R.string.export_step_adjusting to 0.7f
         ExportStep.DESIGNING -> R.string.export_step_design to 0.8f
-        ExportStep.SAVING -> R.string.export_step_saving to 0.9f
+        ExportStep.SAVING -> R.string.export_step_saving to 1f
     }
     val progress by animateFloatAsState(targetValue = target, label = "export")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

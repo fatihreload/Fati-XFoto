@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ProfessionalPhotoEditor"
+rootProject.name = "Fati-X-Foto"
 
 include(":app")
 include(":domain")

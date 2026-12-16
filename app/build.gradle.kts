@@ -12,8 +12,8 @@ android {
         applicationId = "com.fatih.photoeditor"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 9
+        versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -82,6 +82,12 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.coroutines.android)
     implementation(libs.coil.compose)
+    implementation(libs.mlkit.segmentation)
+    implementation(libs.play.services.tasks)
+    implementation(libs.coroutines.play.services)
+    implementation(libs.security.crypto)
+
+    testImplementation(libs.junit)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)

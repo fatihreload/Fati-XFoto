@@ -1,0 +1,105 @@
+package com.fatih.photoeditor.ui.editor
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import com.fatih.photoeditor.ai.AiOperation
+import com.fatih.photoeditor.ai.AiProvider
+import com.fatih.photoeditor.ai.AiSettings
+import com.fatih.photoeditor.ai.AiSettingsStore
+import com.fatih.photoeditor.ui.theme.AppColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@Composable
+fun AiPanel(source: Bitmap, landscape: Boolean, onApply: (Bitmap) -> Unit) {
+    val context = LocalContext.current
+    val store = remember(context) { AiSettingsStore(context) }
+    val provider = remember(context) { AiProvider(context) }
+    val scope = rememberCoroutineScope()
+    var settings by remember { mutableStateOf(store.read()) }
+    var endpoint by remember { mutableStateOf(settings.endpoint) }
+    var apiKey by remember { mutableStateOf(settings.apiKey) }
+    var prompt by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<Bitmap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var showSettings by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(AiOperation.BACKGROUND_REMOVE) }
+
+    Column(
+        Modifier.fillMaxWidth().then(if (landscape) Modifier.verticalScroll(rememberScrollState()).padding(12.dp) else Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text("AI PHOTO LAB", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Hybrid AI • Offline + API provider", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = { showSettings = true }) { Text("API SETTINGS") }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AiOperation.entries.forEach { operation ->
+                FilterChip(selected = selected == operation, onClick = { selected = operation; message = null }, label = { Text(operation.title) })
+            }
+        }
+        OutlinedTextField(
+            value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth(), minLines = 1, maxLines = 2,
+            label = { Text(if (selected == AiOperation.GENERATIVE_FILL || selected == AiOperation.BACKGROUND_REPLACE || selected == AiOperation.OBJECT_REMOVE) "Prompt / instruksi" else "Instruksi tambahan (opsional)") },
+            placeholder = { Text("Contoh: ganti latar menjadi studio abu-abu") },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(enabled = !busy && (selected == AiOperation.OFFLINE_CUTOUT || settings.endpoint.isNotBlank()), onClick = {
+                val input = source
+                busy = true; result = null; message = null
+                scope.launch {
+                    try { result = provider.process(input, selected, prompt, settings) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) { message = error.message ?: "Proses AI gagal." }
+                    finally { busy = false }
+                }
+            }) { Text(if (busy) "Memproses…" else "Jalankan AI") }
+            result?.let { OutlinedButton(onClick = { onApply(it) }) { Text("Tambahkan sebagai layer") } }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        result?.let { generated ->
+            Text("HASIL AI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Image(generated.asImageBitmap(), contentDescription = "Hasil pemrosesan AI", modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).background(AppColors.Canvas, RoundedCornerShape(12.dp)))
+            Text("Preview hasil AI. Tambahkan sebagai layer untuk menggabungkannya ke dokumen; foto dasar tetap tidak berubah.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        if (selected == AiOperation.OFFLINE_CUTOUT) Text("Offline: segmentasi subjek manusia menggunakan model ML Kit. Hasil terbaik untuk foto dengan satu orang yang terlihat jelas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Text("Online: kirim gambar ke endpoint pilihan Anda. Kontrak request/response dijelaskan di docs/stage8.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    if (showSettings) AlertDialog(
+        onDismissRequest = { showSettings = false },
+        title = { Text("AI Provider Settings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Endpoint URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API Key / Bearer token") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                Text("Gunakan HTTPS. Kunci disimpan terenkripsi dengan Android Keystore. Endpoint harus menerima JSON berisi operation, prompt, image (base64 JPEG).", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            val updated = AiSettings(endpoint.trim(), apiKey.trim())
+            if (store.save(updated)) { settings = updated; showSettings = false; message = null }
+            else { message = "Pengaturan terenkripsi tidak dapat disimpan pada perangkat ini."; showSettings = false }
+        }) { Text("Simpan") } },
+        dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Batal") } },
+    )
+}

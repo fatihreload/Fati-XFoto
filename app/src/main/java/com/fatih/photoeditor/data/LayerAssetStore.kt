@@ -51,6 +51,29 @@ class LayerAssetStore(private val context: Context) {
 
     fun exists(assetId: String): Boolean = file(assetId) != null
 
+    /** Stores an AI-generated bitmap as an app-private, undo-safe layer asset. */
+    suspend fun importBitmap(bitmap: Bitmap): LayerImportResult = withContext(Dispatchers.IO) {
+        try {
+            val scale = minOf(1f, MAX_EDGE.toFloat() / max(bitmap.width, bitmap.height))
+            val stored = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+            directory.mkdirs()
+            if (!directory.isDirectory) throw IOException("Cannot create layer storage")
+            val id = UUID.randomUUID().toString().replace("-", "").take(ID_LENGTH)
+            val target = File(directory, "$id.png")
+            val temporary = File(directory, "$id.tmp")
+            try {
+                temporary.outputStream().use { out -> if (!stored.compress(Bitmap.CompressFormat.PNG, 100, out)) throw IOException("Could not store AI result") }
+                if (!temporary.renameTo(target)) throw IOException("Could not store AI result")
+            } catch (error: Exception) { temporary.delete(); target.delete(); throw error }
+            val storedWidth = stored.width
+            val storedHeight = stored.height
+            if (stored !== bitmap) stored.recycle()
+            LayerImportResult.Imported(LayerSource.Image(id, storedWidth, storedHeight))
+        } catch (_: OutOfMemoryError) { LayerImportResult.OutOfMemory }
+        catch (_: IOException) { LayerImportResult.Unreadable }
+        catch (_: RuntimeException) { LayerImportResult.Unsupported }
+    }
+
     suspend fun import(uri: Uri): LayerImportResult = withContext(Dispatchers.IO) {
         try {
             importBlocking(uri)

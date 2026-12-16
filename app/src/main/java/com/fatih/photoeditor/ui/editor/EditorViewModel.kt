@@ -578,6 +578,22 @@ class EditorViewModel(
         }
     }
 
+    /** Adds a generated AI image as a normal editable layer without modifying the original photo. */
+    fun addLayerFromBitmap(bitmap: Bitmap) {
+        val ready = _state.value as? EditorUiState.Ready ?: return
+        if (!ready.document.state.layers.canAddLayer) { _layerMessage.value = LayerMessage.TOO_MANY_LAYERS; return }
+        viewModelScope.launch {
+            _layerBusy.value = true
+            try {
+                when (val result = layerAssets.importBitmap(bitmap)) {
+                    is LayerImportResult.Imported -> addLayer(result.source)
+                    LayerImportResult.OutOfMemory -> _layerMessage.value = LayerMessage.OUT_OF_MEMORY
+                    else -> _layerMessage.value = LayerMessage.UNREADABLE
+                }
+            } finally { _layerBusy.value = false }
+        }
+    }
+
     /** A new layer that is a copy of the photo as edited so far (retouching included), for working on a part of it. */
     fun addPhotoCopy() {
         val ready = _state.value as? EditorUiState.Ready ?: return

@@ -92,7 +92,8 @@ class ImageExporter(
         while (result == null) {
             try {
                 onStep(ExportStep.DECODING)
-                val output = renderOutput(uri, info, state, settings, sample, onStep)
+                val rendered = renderOutput(uri, info, state, settings, sample, onStep)
+                val output = resizeForExport(rendered, settings)
                 try {
                     ensureActive()
                     onStep(ExportStep.SAVING)
@@ -294,6 +295,20 @@ class ImageExporter(
         return RenderSpec.of(state) { loaded[it] }
     }
 
+    /** Resizes only the rendered output; source pixels and edit parameters remain untouched. */
+    private fun resizeForExport(bitmap: Bitmap, settings: ExportSettings): Bitmap {
+        val target = settings.outputDimensions(bitmap.width, bitmap.height)
+        if (target.width == bitmap.width && target.height == bitmap.height) return bitmap
+        val resized = try {
+            Bitmap.createScaledBitmap(bitmap, target.width, target.height, true)
+        } catch (error: OutOfMemoryError) {
+            bitmap.recycle()
+            throw error
+        }
+        if (resized !== bitmap) bitmap.recycle()
+        return resized
+    }
+
     private fun save(
         bitmap: Bitmap,
         originalName: String,
@@ -386,6 +401,12 @@ class ImageExporter(
         val format = when (settings.format) {
             ExportFormat.JPEG -> Bitmap.CompressFormat.JPEG
             ExportFormat.PNG -> Bitmap.CompressFormat.PNG
+            ExportFormat.WEBP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
+            }
         }
         if (!bitmap.compress(format, settings.quality, stream)) {
             throw IOException("Could not encode the image")
@@ -393,8 +414,8 @@ class ImageExporter(
     }
 
     private companion object {
-        const val ALBUM = "ProfessionalPhotoEditor"
-        const val FOLDER = "Pictures/ProfessionalPhotoEditor"
+        const val ALBUM = "Fati-X-Foto"
+        const val FOLDER = "Pictures/Fati-X-Foto"
         const val MAX_MEMORY_RETRIES = 2
     }
 }

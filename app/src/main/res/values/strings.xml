@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Fati-X Foto</string>
 
-    <string name="home_title_line_1">Professional</string>
-    <string name="home_title_line_2">Photo Editor</string>
+    <string name="home_title_line_1">Fati-X</string>
+    <string name="home_title_line_2">Foto</string>
     <string name="home_tagline">Edit non-destruktif. Foto asli tetap aman.</string>
     <string name="home_open_photo">Buka foto</string>
     <string name="home_open_photo_hint">Pilih lewat Android Photo Picker</string>
@@ -60,7 +60,14 @@
     <string name="export_title">Export foto</string>
     <string name="export_format">Format</string>
     <string name="export_quality">Kualitas</string>
+    <string name="export_resolution_mode">Ukuran hasil</string>
+    <string name="export_original">Asli</string>
+    <string name="export_custom">Kustom</string>
+    <string name="export_width">Lebar (px)</string>
+    <string name="export_height">Tinggi (px)</string>
+    <string name="export_custom_limit">256–12000 px per sisi, maksimal 80 megapiksel.</string>
     <string name="export_png_note">PNG disimpan tanpa penurunan kualitas (lossless).</string>
+    <string name="export_webp_note">WebP memberi ukuran file lebih kecil dengan kontrol kualitas.</string>
     <string name="export_resolution">Resolusi: %1$d × %2$d px</string>
     <string name="export_resolution_reduced">Diperkecil dari resolusi asli karena memori perangkat terbatas.</string>
     <string name="export_original_safe">Disimpan sebagai file baru. Foto asli tidak diubah.</string>
@@ -487,4 +494,5 @@
     <string name="collage_quality_medium">Sedang · %1$d px</string>
     <string name="collage_quality_large">Besar · %1$d px</string>
     <string name="collage_canvas_description">Pratinjau kolase berisi %1$d foto</string>
+    <string name="tab_ai">AI Lab</string>
 </resources>

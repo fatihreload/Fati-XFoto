@@ -53,6 +53,43 @@ class ExportPlanningTest {
         assertEquals("Kolase_foto_x.png", ExportFileName.create("Kolase", "x", ExportFormat.PNG, tag = "foto"))
     }
 
+    @Test
+    fun webpFormatHasCorrectMimeTypeAndExtension() {
+        assertEquals("image/webp", ExportFormat.WEBP.mimeType)
+        assertEquals("webp", ExportFormat.WEBP.extension)
+        assertEquals(true, ExportFormat.WEBP.hasQuality)
+    }
+
+    @Test
+    fun standardAndLargePresetsPreserveAspectRatioAndNeverUpscale() {
+        val large = ExportSettings(resolution = ExportResolution.LARGE_4096)
+            .outputDimensions(6000, 4000)
+        assertEquals(OutputDimensions(4096, 2730), large)
+        val small = ExportSettings(resolution = ExportResolution.STANDARD_2048)
+            .outputDimensions(1600, 1200)
+        assertEquals(OutputDimensions(1600, 1200), small)
+    }
+
+    @Test
+    fun customResolutionUsesExactRequestedDimensions() {
+        val settings = ExportSettings(
+            resolution = ExportResolution.CUSTOM,
+            customWidth = 3000,
+            customHeight = 2000,
+        )
+        assertEquals(OutputDimensions(3000, 2000), settings.outputDimensions(6000, 4000))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun customResolutionRejectsExcessivePixelCount() {
+        ExportSettings(resolution = ExportResolution.CUSTOM, customWidth = 12000, customHeight = 12000)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun customResolutionRejectsTooSmallDimensions() {
+        ExportSettings(resolution = ExportResolution.CUSTOM, customWidth = 128)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun qualityOutOfRangeIsRejected() {
         ExportSettings(quality = 101)

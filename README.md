@@ -8,7 +8,7 @@ pernah diubah, semua keputusan edit disimpan sebagai parameter terpisah.
 - Android 8.0+ (API 26), compile SDK 35
 - Build: Gradle Kotlin DSL, APK dibuat oleh GitHub Actions
 
-## Status: Stage 7 (Design Tools)
+## Status: Stage 9 (Advanced Export and Optimization)
 
 Stage 1 sampai Stage 6 sudah dibuild, dipasang, dan dijalankan di perangkat oleh pengguna. Stage 7 (tab **Desain** dan
 layar **Kolase**) sudah selesai dikodekan dan lolos semua pemeriksaan yang bisa dilakukan tanpa Android SDK (lihat
@@ -17,10 +17,18 @@ bagian "Yang diverifikasi dan yang belum"), tetapi **belum pernah dikompilasi de
 pertama.
 
 Nama yang tampil di HP adalah **Fati-X Foto** (`app_name`). Package tetap `com.fatih.photoeditor` karena spesifikasi
-melarang mengubahnya; folder export di galeri juga tetap `Pictures/ProfessionalPhotoEditor` agar foto hasil stage
+melarang mengubahnya; folder export di galeri juga tetap `Pictures/Fati-X-Foto` agar foto hasil stage
 sebelumnya tidak terpisah dari yang baru.
 
-### Stage 7: Design Tools
+### Stage 8 — AI Photo Editor
+
+See [`docs/stage8/README.md`](docs/stage8/README.md) for the offline segmentation feature, online provider contract, API configuration, privacy notes, and known limits.
+
+See [`docs/stage9/README.md`](docs/stage9/README.md) for WebP export, resolution presets, custom dimensions, memory optimization, and export limitations.
+
+See [`docs/stage9/README.md`](docs/stage9/README.md) for WebP export, resolution presets, custom dimensions, memory optimization, and export limitations.
+
+## Stage 7: Design Tools
 
 Tab **Desain** (tab ketujuh) punya enam bagian. Semua hasilnya disimpan sebagai parameter, digambar **paling akhir di
 atas foto yang sudah diputar dan di-crop**, jadi warna desain tidak ikut diubah oleh penyesuaian, grading, filter,
@@ -59,7 +67,7 @@ pesan, bukan error. Format sesi menjadi **v7**; sesi v1 sampai v6 tetap terbaca.
 **Kolase.** Dari Home, "Buat kolase": pilih 2 sampai 9 foto lewat Photo Picker, lalu pilih tata letak (27 pilihan,
 tergantung jumlah foto), bentuk (1:1, 4:5, 9:16, 4:3, 16:9), jarak antar foto, sudut membulat, warna latar, dan ukuran
 hasil (1200, 2000, atau 3000 px sisi panjang). Geser foto di dalam kotaknya, cubit untuk memperbesar, "Tukar posisi",
-"Atur ulang foto", "Keluarkan foto". Hasilnya disimpan sebagai JPEG kualitas 95 di `Pictures/ProfessionalPhotoEditor`
+"Atur ulang foto", "Keluarkan foto". Hasilnya disimpan sebagai JPEG kualitas 95 di `Pictures/Fati-X-Foto`
 dan bisa langsung dibuka di editor. Foto asli tidak diubah. Saat menyimpan, tiap foto di-decode **satu per satu** dan
 tidak lebih besar dari kebutuhan kotaknya; bila memori kurang, ukuran hasil diturunkan sendiri sampai dua kali.
 
@@ -325,7 +333,7 @@ Perilaku yang perlu diketahui:
 | Crop | Bebas, Asli, 1:1, 4:5, 3:4, 4:3, 2:3, 3:2, 9:16, 16:9 dengan bingkai yang bisa diseret |
 | Rotate / Flip | Putar kiri-kanan, flip horizontal dan vertikal |
 | Undo / Redo / Reset | Riwayat 100 langkah, Reset juga bisa di-undo |
-| Export | JPEG (kualitas 50-100) dan PNG, disimpan sebagai file baru di `Pictures/ProfessionalPhotoEditor` |
+| Export | JPEG (kualitas 50-100) dan PNG, disimpan sebagai file baru di `Pictures/Fati-X-Foto` |
 
 Hal-hal yang sengaja dikerjakan dengan serius:
 
@@ -354,7 +362,7 @@ Hal-hal yang sengaja dikerjakan dengan serius:
    ```
    Jika mengunggah lewat halaman web GitHub, pastikan `.github/workflows/android.yml` ikut terunggah.
 3. Buka tab **Actions**, pilih run terbaru **Android CI**.
-4. Setelah selesai, unduh APK di bagian **Artifacts** (`ProfessionalPhotoEditor-debug-apk`).
+4. Setelah selesai, unduh APK di bagian **Artifacts** (`Fati-X-Foto-debug-apk`).
 5. Pasang APK di HP (izinkan "instal dari sumber tidak dikenal").
 
 Jika build gagal, ringkasan error tampil di halaman run (bagian Summary) dan log lengkap ada di artifact

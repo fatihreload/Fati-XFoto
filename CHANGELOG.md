@@ -1,5 +1,23 @@
 # Changelog
 
+## Stage 10 — Rebranding Fati-X Foto
+
+- Seluruh nama produk yang tampil sebagai **Professional Photo Editor** diganti menjadi **Fati-X Foto**.
+- Judul layar utama, nama aplikasi Android, nama proyek Gradle, nama artefak APK GitHub Actions, dan dokumentasi diselaraskan.
+- Ikon launcher Android (adaptive, round, dan fallback density) menggunakan gambar logo Fati-X Foto yang diberikan pengguna.
+- Package/applicationId `com.fatih.photoeditor` dipertahankan agar instalasi lama dan identitas internal aplikasi tetap kompatibel.
+- Folder ekspor baru menggunakan `Pictures/Fati-X Foto`.
+
+## Stage 8 - AI Photo Editor (0.8.0)
+
+- Added AI Lab editor tab with seven configurable remote AI operations and offline human-subject background cutout.
+- Added ML Kit Selfie Segmentation offline processing with transparent PNG output.
+- Added configurable JSON API provider, encrypted API-token storage, request cancellation, progress, and error handling.
+- AI-generated images can be inserted as editable layers; the original base photo remains non-destructive.
+- Added Stage 8 provider contract and limitations documentation in `docs/stage8/README.md`.
+
+# Changelog
+
 ## Stage 7 - Design Tools (0.7.0)
 
 ### Ditambahkan
@@ -77,7 +95,7 @@
 
 ### Diubah
 - **Nama aplikasi menjadi "Fati-X Foto"** (`app_name` dan judul README). Package `com.fatih.photoeditor` dan folder
-  export `Pictures/ProfessionalPhotoEditor` sengaja tidak diubah.
+  export `Pictures/Fati-X-Foto` sengaja tidak diubah.
 - Format sesi edit menjadi **v6** (layer disimpan); sesi v1 sampai v5 tetap terbaca.
 - Urutan render: foto asli, retus, **layer (pada foto tegak)**, orientasi, crop, lalu pekerjaan piksel Stage 2 sampai 4.
   `RenderSpec.previewKey` menyertakan layer.
@@ -308,7 +326,7 @@
 - Pratinjau dengan zoom cubit, geser, dan ketuk dua kali.
 - Crop (bebas dan 9 rasio) dengan bingkai yang bisa diseret; rotate kiri/kanan; flip horizontal/vertikal.
 - Undo, redo, dan reset (reset juga bisa di-undo).
-- Export JPEG (kualitas 50-100) dan PNG ke `Pictures/ProfessionalPhotoEditor`, dengan indikator langkah.
+- Export JPEG (kualitas 50-100) dan PNG ke `Pictures/Fati-X-Foto`, dengan indikator langkah.
 - Penyimpanan parameter edit terpisah dari foto, serta daftar "Lanjutkan mengedit".
 - Ikon aplikasi adaptive (lime aperture + sudut crop), termasuk ikon monokrom.
 - Workflow GitHub Actions: unit test, `assembleDebug`, unggah APK sebagai artifact, ringkasan error saat gagal.
@@ -327,3 +345,33 @@
 - Export WebP, resolusi kustom, straighten, perspective, dan before/after dijadwalkan di stage berikutnya.
 - Akses foto dari Photo Picker bisa hilang setelah perangkat restart pada sebagian perangkat; foto itu bisa
   dihapus dari daftar "Lanjutkan mengedit".
+
+## Stage 9 — Advanced Export and Optimization (0.9.0)
+
+### Added
+- WebP export alongside JPEG and PNG. JPEG/WebP quality is adjustable from 50 to 100; PNG remains lossless.
+- Output size options: Original, 4096 px long edge, 2048 px long edge, and exact Custom width/height.
+- Custom dimension validation (256–12000 px per edge, 80 MP maximum).
+- Output resizing after the existing render pipeline, preserving the original image and non-destructive edit state.
+- Stage 9 documentation and domain tests for format and resolution planning.
+
+### Preserved
+- Existing full-resolution decode strategy, memory budget planning, downsampling retries, MediaStore pending-file cleanup, and original-file safety.
+
+### Verification status
+- Source-level checks and domain test additions are included. A successful Android Gradle build and device export validation still need to run in GitHub Actions.
+
+## Stage 9 — Advanced Export and Optimization (0.9.0)
+
+### Added
+- WebP export alongside JPEG and PNG. JPEG/WebP quality is adjustable from 50 to 100; PNG remains lossless.
+- Output size options: Original, 4096 px long edge, 2048 px long edge, and exact Custom width/height.
+- Custom dimension validation (256–12000 px per edge, 80 MP maximum).
+- Output resizing after the existing render pipeline, preserving the original image and non-destructive edit state.
+- Stage 9 documentation and domain tests for format and resolution planning.
+
+### Preserved
+- Existing full-resolution decode strategy, memory budget planning, downsampling retries, MediaStore pending-file cleanup, and original-file safety.
+
+### Verification status
+- Source-level checks and domain test additions are included. A successful Android Gradle build and device export validation still need to run in GitHub Actions.

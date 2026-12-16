@@ -156,6 +156,7 @@ fun EditorScreen(
         filterThumbnails = filterThumbnails,
         retouch = retouch,
         layers = layers,
+        onApplyAi = viewModel::addLayerFromBitmap,
     )
 
     ExportDialog(
@@ -191,6 +192,7 @@ fun EditorContent(
     filterThumbnails: FilterThumbnails? = null,
     retouch: RetouchController = RetouchController.None,
     layers: LayerController = LayerController.None,
+    onApplyAi: (android.graphics.Bitmap) -> Unit = {},
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -231,6 +233,7 @@ fun EditorContent(
                 filterThumbnails = filterThumbnails,
                 retouch = retouch,
                 layers = layers,
+                onApplyAi = onApplyAi,
                 // The colour and effects panels scroll inside this, so the photo always keeps most of the screen.
                 panelMaxHeight = (maxHeight * 0.42f).coerceAtLeast(200.dp),
             )
@@ -250,6 +253,7 @@ private fun ReadyEditor(
     filterThumbnails: FilterThumbnails?,
     retouch: RetouchController,
     layers: LayerController,
+    onApplyAi: (android.graphics.Bitmap) -> Unit,
     panelMaxHeight: Dp,
 ) {
     // Kept as plain ints so they survive rotation without a custom saver.
@@ -321,7 +325,7 @@ private fun ReadyEditor(
                     Controls(
                         state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
                         effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers,
-                        designSelection, onAction,
+                        designSelection, onAction, onApplyAi,
                         landscape = true, panelMaxHeight = panelMaxHeight,
                     )
                 }
@@ -348,7 +352,7 @@ private fun ReadyEditor(
                 Controls(
                     state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
                     effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers,
-                    designSelection, onAction,
+                    designSelection, onAction, onApplyAi,
                     landscape = false, panelMaxHeight = panelMaxHeight,
                 )
                 if (!cropping) {
@@ -541,7 +545,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS, DESIGN }
+private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
 
 @Composable
 private fun Controls(
@@ -559,6 +563,7 @@ private fun Controls(
     layers: LayerController,
     designSelection: DesignSelection,
     onAction: (EditAction) -> Unit,
+    onApplyAi: (android.graphics.Bitmap) -> Unit,
     landscape: Boolean,
     panelMaxHeight: Dp,
 ) {
@@ -572,6 +577,7 @@ private fun Controls(
         tab == EditorTab.RETOUCH -> PanelMode.RETOUCH
         tab == EditorTab.LAYERS -> PanelMode.LAYERS
         tab == EditorTab.DESIGN -> PanelMode.DESIGN
+        tab == EditorTab.AI -> PanelMode.AI
         else -> PanelMode.TRANSFORM
     }
     AnimatedContent(
@@ -631,6 +637,7 @@ private fun Controls(
                 landscape = landscape,
                 maxHeight = panelMaxHeight,
             )
+            PanelMode.AI -> AiPanel(source = state.display, landscape = landscape, onApply = onApplyAi)
         }
     }
 }
