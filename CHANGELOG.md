@@ -1,3 +1,11 @@
+# Changelog
+
+## Fati-X Foto — Sticker expansion
+
+- Added 20 scalable vector stickers across Food, Celebration, Travel, Social, and Love categories.
+- Added sticker search by Indonesian name or sticker ID in the Design tab.
+- Kept sticker placement, tinting, flipping, resizing, duplication, and deletion behavior unchanged.
+
 ## Retouch expansion — Fati-X Foto
 
 - Added four brush retouch tools: Dodge, Burn, Lip Tint, and Blush.

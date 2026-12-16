@@ -73,11 +73,14 @@ class PathAndStickerTest {
     @Test
     fun theCatalogHasUniqueIdsAndEveryCategoryHasStickers() {
         val all = StickerCatalog.all
-        assertTrue(all.size >= 24)
+        assertTrue("the expanded sticker library should contain at least 45 stickers", all.size >= 45)
         assertEquals(all.size, all.map { it.id }.toSet().size)
         for (category in StickerCategory.entries) assertTrue("$category", StickerCatalog.inCategory(category).isNotEmpty())
         assertTrue(all.all { it.id.matches(Regex("[a-z0-9_]{1,24}")) && it.name.isNotBlank() && it.parts.isNotEmpty() })
         assertNotNull(StickerCatalog.find("star"))
+        for (id in listOf("pizza", "coffee", "gift", "confetti", "plane", "camera", "chat", "play", "rose", "envelopeheart")) {
+            assertNotNull("missing sticker: $id", StickerCatalog.find(id))
+        }
         assertNull(StickerCatalog.find("nope"))
     }
 

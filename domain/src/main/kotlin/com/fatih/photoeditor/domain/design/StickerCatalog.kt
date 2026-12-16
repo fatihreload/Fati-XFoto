@@ -6,6 +6,7 @@ import kotlin.math.sin
 
 enum class StickerCategory(val label: String) {
     BASIC("Dasar"), NATURE("Alam"), FUN("Seru"), LABEL("Label"),
+    FOOD("Makanan"), CELEBRATION("Perayaan"), TRAVEL("Perjalanan"), SOCIAL("Media Sosial"), LOVE("Romantis"),
 }
 
 /**
@@ -250,6 +251,112 @@ object StickerCatalog {
                 "M 8 50 L 36 16 H 90 Q 95 16 95 21 V 79 Q 95 84 90 84 H 36 Z O 30 50 6",
                 0xFF9F1C, tint = true, evenOdd = true,
             ),
+        )),
+        // ---- Makanan -----------------------------------------------------------------------
+        Sticker("pizza", "Pizza", StickerCategory.FOOD, listOf(
+            part("M 12 12 L 88 88 L 8 82 Z", 0xF4A261, tint = true),
+            part("M 12 12 L 88 88 L 8 82 Z", 0xE9C46A, tint = true, shade = 0.8f),
+            part("O 34 42 5", 0xE63946, tint = true), part("O 56 64 5", 0xE63946, tint = true), part("O 22 72 4", 0xE63946, tint = true),
+        )),
+        Sticker("coffee", "Kopi", StickerCategory.FOOD, listOf(
+            part("R 16 28 62 58 9", 0xB5653B, tint = true),
+            part("M 78 40 C 98 34 98 68 78 66", 0xB5653B, tint = true),
+            part("M 24 20 Q 18 10 28 4 M 48 20 Q 42 10 52 4 M 68 20 Q 62 10 72 4", 0xFFFFFF, tint = true),
+            part("R 22 34 50 8 4", 0xF4D6B0, tint = true),
+        )),
+        Sticker("cake", "Kue", StickerCategory.FOOD, listOf(
+            part("R 10 42 80 48 8", 0xF4A6B8, tint = true),
+            part("M 10 42 Q 30 54 50 42 Q 70 30 90 42 L 90 54 Q 70 42 50 54 Q 30 66 10 54 Z", 0xFFFFFF, tint = true),
+            part("R 18 62 64 24 4", 0xE9A23B, tint = true),
+            part("R 46 16 8 24 3", 0xF4D35E, tint = true), part("O 50 12 5", 0xFF6B35, tint = true),
+        )),
+        Sticker("icecream", "Es krim", StickerCategory.FOOD, listOf(
+            part("M 22 52 L 78 52 L 52 96 Z", 0xD9A066, tint = true),
+            part("O 50 38 29", 0xFF8FAB, tint = true), part("O 34 28 17", 0xBDE0FE, tint = true),
+            part("O 65 28 17", 0xFFD6A5, tint = true),
+        )),
+        // ---- Perayaan ----------------------------------------------------------------------
+        Sticker("gift", "Hadiah", StickerCategory.CELEBRATION, listOf(
+            part("R 12 38 76 56 5", 0xE63946, tint = true),
+            part("R 8 28 84 16 4", 0xFFB703, tint = true),
+            part("R 44 28 12 66 3", 0xFFB703, tint = true),
+            part("M 50 28 C 10 28 20 0 40 8 Q 52 14 50 28 M 50 28 C 90 28 80 0 60 8 Q 48 14 50 28", 0xFFB703, tint = true),
+        )),
+        Sticker("confetti", "Konfeti", StickerCategory.CELEBRATION, listOf(
+            part("R 12 12 10 26 3 M 68 8 L 82 18 L 76 26 L 62 16 Z M 20 70 L 32 64 L 38 76 L 26 82 Z M 72 64 L 88 72 L 82 86 L 66 78 Z M 42 38 L 56 32 L 62 46 L 48 52 Z", 0xFF6B6B, tint = true),
+            part("O 48 12 5 M 16 48 6 M 86 42 5 M 52 88 6", 0xFFB703, tint = true),
+        )),
+        Sticker("partyhat", "Topi pesta", StickerCategory.CELEBRATION, listOf(
+            part("M 50 6 L 12 88 Q 50 72 88 88 Z", 0x9B5DE5, tint = true),
+            part("M 12 88 Q 50 72 88 88", 0xFFD166, tint = true),
+            part("O 50 8 8", 0xFF6B6B, tint = true),
+            part("M 38 46 L 62 46 L 56 58 L 44 58 Z", 0xFFFFFF, tint = true),
+        )),
+        Sticker("medal", "Medali", StickerCategory.CELEBRATION, listOf(
+            part("M 24 6 H 44 L 50 52 L 32 42 Z M 56 6 H 76 L 68 42 L 50 52 Z", 0x3A86FF, tint = true),
+            part("O 50 64 29", 0xFFB703, tint = true),
+            part(star(50f, 64f, 19f, 8f, 5), 0xFFFFFF, tint = true),
+        )),
+        // ---- Perjalanan --------------------------------------------------------------------
+        Sticker("plane", "Pesawat", StickerCategory.TRAVEL, listOf(
+            part("M 6 54 L 42 44 L 48 8 Q 50 0 56 8 L 60 42 L 94 54 Q 98 58 92 62 L 60 60 L 56 88 L 68 96 L 64 100 L 50 94 L 36 100 L 32 96 L 44 88 L 40 60 L 8 62 Q 2 60 6 54 Z", 0x3A86FF, tint = true),
+        )),
+        Sticker("suitcase", "Koper", StickerCategory.TRAVEL, listOf(
+            part("R 12 30 76 62 8", 0xD97736, tint = true),
+            part("R 34 14 32 18 5", 0xD97736, tint = true),
+            part("R 44 38 12 44 3", 0xF4D6B0, tint = true),
+            part("R 18 88 12 6 2 M 70 88 12 6 2", 0x6B4226, tint = true),
+        )),
+        Sticker("camera", "Kamera", StickerCategory.TRAVEL, listOf(
+            part("R 8 28 84 58 9", 0x455A64, tint = true),
+            part("R 28 16 30 16 4", 0x455A64, tint = true),
+            part("O 52 56 23", 0xBDE0FE, tint = true),
+            part("O 52 56 13", 0x3A86FF, tint = true),
+            part("O 78 40 5", 0xFFD166, tint = true),
+        )),
+        Sticker("compass", "Kompas", StickerCategory.TRAVEL, listOf(
+            part("O 50 50 45", 0xF4F1DE, tint = true),
+            part("M 50 10 L 64 52 L 50 44 L 36 52 Z", 0xE63946, tint = true),
+            part("M 50 90 L 36 48 L 50 56 L 64 48 Z", 0x3A86FF, tint = true),
+            part("O 50 50 5", 0x333333, tint = true),
+        )),
+        // ---- Media sosial ------------------------------------------------------------------
+        Sticker("chat", "Pesan", StickerCategory.SOCIAL, listOf(
+            part("R 8 14 84 62 16", 0x3A86FF, tint = true),
+            part("M 26 72 L 18 94 L 48 72 Z", 0x3A86FF, tint = true),
+            part("O 32 45 5 M 50 45 5 M 68 45 5", 0xFFFFFF, tint = true),
+        )),
+        Sticker("play", "Putar", StickerCategory.SOCIAL, listOf(
+            part("O 50 50 46", 0xE63946, tint = true),
+            part("M 40 25 L 76 50 L 40 75 Z", 0xFFFFFF, tint = true),
+        )),
+        Sticker("headphones", "Headphone", StickerCategory.SOCIAL, listOf(
+            part("M 12 54 C 12 4 88 4 88 54 L 78 54 C 78 20 22 20 22 54 Z", 0x455A64, tint = true),
+            part("R 8 48 20 34 7 M 72 48 20 34 7", 0x3A86FF, tint = true),
+        )),
+        Sticker("wifi", "Wi-Fi", StickerCategory.SOCIAL, listOf(
+            part("M 8 36 Q 50 -2 92 36 L 82 48 Q 50 18 18 48 Z M 26 58 Q 50 36 74 58 L 64 70 Q 50 58 36 70 Z", 0x3A86FF, tint = true),
+            part("O 50 84 8", 0x3A86FF, tint = true),
+        )),
+        // ---- Romantis -----------------------------------------------------------------------
+        Sticker("rose", "Mawar", StickerCategory.LOVE, listOf(
+            part("M 50 40 Q 8 12 34 4 Q 52 0 50 24 Q 68 0 82 18 Q 92 38 58 48 Q 88 52 72 72 Q 54 88 50 58 Q 38 88 18 72 Q 4 54 42 46 Q 12 42 20 22 Q 30 8 50 40 Z", 0xE63946, tint = true),
+            part("M 50 54 L 48 96 L 54 96 L 54 54 Z", 0x2D6A4F, tint = true),
+            part("M 50 76 Q 24 60 22 82 Q 38 94 50 80 Z", 0x52B788, tint = true),
+        )),
+        Sticker("envelopeheart", "Surat cinta", StickerCategory.LOVE, listOf(
+            part("R 8 22 84 58 8", 0xF4A6B8, tint = true),
+            part("M 8 28 L 50 60 L 92 28 L 92 80 L 8 80 Z", 0xFFFFFF, tint = true),
+            part("M 50 54 C 40 44 28 34 28 26 C 28 12 44 10 50 22 C 56 10 72 12 72 26 C 72 34 60 44 50 54 Z", 0xE63946, tint = true),
+        )),
+        Sticker("ring", "Cincin", StickerCategory.LOVE, listOf(
+            part("O 50 62 30", 0xFFD166, tint = true),
+            part("O 50 62 18", 0xFFFFFF, tint = true),
+            part("M 50 8 L 66 28 L 50 44 L 34 28 Z", 0x3A86FF, tint = true),
+        )),
+        Sticker("doubleheart", "Dua hati", StickerCategory.LOVE, listOf(
+            part("M 34 84 C 26 76 6 62 6 42 C 6 28 16 20 28 20 C 36 20 42 24 46 32 C 50 24 56 20 64 20 C 76 20 86 28 86 42 C 86 62 66 76 58 84 Z", 0xE63946, tint = true),
+            part("M 72 32 C 66 26 66 16 76 12 C 84 10 90 16 90 24 C 90 34 80 42 76 46 C 72 42 68 38 72 32 Z", 0xFF8FAB, tint = true),
         )),
     )
 }

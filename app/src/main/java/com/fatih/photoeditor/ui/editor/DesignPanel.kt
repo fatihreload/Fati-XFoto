@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -511,19 +512,39 @@ private fun SectionLabel16(text: String) {
 
 @Composable
 private fun StickerSection(selection: DesignSelection, editor: DesignEditor, chosen: StickerElement?) {
+    var query by rememberSaveable { mutableStateOf("") }
     Column(modifier = Modifier.padding(top = 8.dp)) {
-        ChipRow(
-            items = StickerCategory.entries,
-            selected = selection.stickerCategory,
-            label = { it.label },
-            onSelect = { selection.stickerCategory = it },
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(40) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            singleLine = true,
+            label = { Text("Cari stiker") },
+            placeholder = { Text("Contoh: hati, kamera, kopi") },
         )
+        if (query.isBlank()) {
+            ChipRow(
+                items = StickerCategory.entries,
+                selected = selection.stickerCategory,
+                label = { it.label },
+                onSelect = { selection.stickerCategory = it },
+            )
+        } else {
+            Padded { Hint("Hasil pencarian stiker") }
+        }
+    }
+    val visibleStickers = remember(query, selection.stickerCategory) {
+        val source = if (query.isBlank()) StickerCatalog.inCategory(selection.stickerCategory) else StickerCatalog.all
+        if (query.isBlank()) source else source.filter { it.name.contains(query.trim(), ignoreCase = true) || it.id.contains(query.trim(), ignoreCase = true) }
+    }
+    if (visibleStickers.isEmpty()) {
+        Padded { Hint("Stiker tidak ditemukan. Coba kata kunci lain.") }
     }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        items(StickerCatalog.inCategory(selection.stickerCategory)) { sticker ->
+        items(visibleStickers) { sticker ->
             ElementThumb(
                 element = StickerElement("E0", Placement(0.5f, 0.5f, 0.86f), sticker.id),
                 label = sticker.name,
