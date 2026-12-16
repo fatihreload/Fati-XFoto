@@ -13,6 +13,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fatih.photoeditor.ui.collage.CollageScreen
 import com.fatih.photoeditor.ui.editor.EditorScreen
 import com.fatih.photoeditor.ui.editor.EditorViewModel
 import com.fatih.photoeditor.ui.gallery.GalleryScreen
@@ -21,6 +22,7 @@ import com.fatih.photoeditor.ui.home.HomeScreen
 private object Routes {
     const val HOME = "home"
     const val GALLERY = "gallery"
+    const val COLLAGE = "collage"
     const val EDITOR = "editor/{${EditorViewModel.URI_ARGUMENT}}"
 
     fun editor(uri: Uri): String = "editor/${Uri.encode(uri.toString())}"
@@ -54,7 +56,13 @@ fun AppNavHost() {
                 onOpenGallery = {
                     navController.navigate(Routes.GALLERY) { launchSingleTop = true }
                 },
+                onOpenCollage = {
+                    navController.navigate(Routes.COLLAGE) { launchSingleTop = true }
+                },
             )
+        }
+        composable(Routes.COLLAGE) {
+            CollageScreen(onBack = { navController.goBack() }, onOpenEditor = openEditor)
         }
         composable(Routes.GALLERY) {
             GalleryScreen(onBack = { navController.goBack() }, onOpenPhoto = openEditor)

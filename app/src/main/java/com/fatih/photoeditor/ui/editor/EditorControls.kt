@@ -182,7 +182,7 @@ private fun ApplyButton(onAction: (EditAction) -> Unit) {
 }
 
 /** The groups of tools. The order is the order of the tab buttons. */
-enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS }
+enum class EditorTab { TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS, DESIGN }
 
 private data class TabSpec(val tab: EditorTab, val icon: Int, val label: Int)
 
@@ -193,6 +193,7 @@ private val tabSpecs = listOf(
     TabSpec(EditorTab.EFFECTS, R.drawable.ic_effects, R.string.tab_effects),
     TabSpec(EditorTab.RETOUCH, R.drawable.ic_retouch, R.string.tab_retouch),
     TabSpec(EditorTab.LAYERS, R.drawable.ic_layers, R.string.tab_layers),
+    TabSpec(EditorTab.DESIGN, R.drawable.ic_design, R.string.tab_design),
 )
 
 /** The narrowest a tab may get; when they do not all fit, the row scrolls sideways. */
@@ -240,7 +241,7 @@ private fun TabButton(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    // Icon above the label, so six tabs stay narrow; the row scrolls where they still do not fit.
+    // Icon above the label, so seven tabs stay narrow; the row scrolls where they still do not fit.
     Column(
         modifier = modifier
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)

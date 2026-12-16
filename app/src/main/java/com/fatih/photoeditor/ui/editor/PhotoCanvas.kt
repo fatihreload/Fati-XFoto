@@ -32,10 +32,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fatih.photoeditor.R
+import com.fatih.photoeditor.domain.design.DesignScene
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.geometry.Viewport
 import com.fatih.photoeditor.domain.geometry.ViewportMath
+import com.fatih.photoeditor.domain.model.Design
 import com.fatih.photoeditor.domain.model.EditState
+import com.fatih.photoeditor.engine.AndroidTextMeasurer
+import com.fatih.photoeditor.engine.DesignDrawer
 import com.fatih.photoeditor.engine.toMatrix
 import com.fatih.photoeditor.ui.theme.AppColors
 import java.util.Locale
@@ -48,6 +52,9 @@ import java.util.Locale
  * dragged). The layout always uses [logicalWidth] x [logicalHeight], the size of the
  * decoded preview, so zoom and pan survive the switch between the two qualities.
  * [version] changes whenever [bitmap]'s pixels were redrawn.
+ *
+ * The [design] (text, stickers, frame and so on) is drawn over the finished picture as an overlay, so
+ * changing it never redraws the bitmap.
  */
 @Composable
 fun PhotoCanvas(
@@ -57,6 +64,7 @@ fun PhotoCanvas(
     version: Int,
     state: EditState,
     modifier: Modifier = Modifier,
+    design: Design = Design.None,
 ) {
     val plan = remember(logicalWidth, logicalHeight, state.orientation, state.crop) {
         RenderGeometry.plan(logicalWidth, logicalHeight, EditState(state.orientation, state.crop))
@@ -67,6 +75,10 @@ fun PhotoCanvas(
         }
     }
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
+    val drawer = remember { DesignDrawer() }
+    val ops = remember(design, plan.outputWidth, plan.outputHeight) {
+        if (design.isNone) emptyList() else DesignScene.build(design, plan.outputWidth, plan.outputHeight, AndroidTextMeasurer)
+    }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     // A changed picture or a rotated screen starts again from "fit".
     var viewport by remember(plan, viewSize) { mutableStateOf(Viewport()) }
@@ -124,6 +136,7 @@ fun PhotoCanvas(
                 native.scale(target.width / contentWidth, target.height / contentHeight)
                 native.clipRect(0f, 0f, contentWidth, contentHeight)
                 native.drawBitmap(bitmap, matrix, paint)
+                if (ops.isNotEmpty()) drawer.draw(native, ops)
                 native.restoreToCount(checkpoint)
             }
         }

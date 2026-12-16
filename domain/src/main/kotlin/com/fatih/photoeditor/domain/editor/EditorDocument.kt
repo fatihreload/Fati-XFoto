@@ -13,6 +13,7 @@ import com.fatih.photoeditor.domain.model.EffectKind
 import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.layers.LayerGeometry
 import com.fatih.photoeditor.domain.model.BlendMode
+import com.fatih.photoeditor.domain.model.Design
 import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.domain.model.LayerMask
 import com.fatih.photoeditor.domain.model.LayerSource
@@ -142,6 +143,24 @@ sealed interface EditAction {
 
     /** Every layer removed as one undo step; the photo and the other edits are kept. */
     data object ResetLayers : EditAction
+
+    /**
+     * Stage 7: a finished change of the design (an element added, edited, moved, removed; a frame, a border
+     * or a watermark set) as one undo step. The new [Design] is built with its own functions; one that
+     * breaks the limits of the model is ignored.
+     */
+    data class SetDesign(val design: Design) : EditAction
+
+    /**
+     * An element is being moved, turned or scaled, or a slider is being dragged. Like [AdjustLive]: shown
+     * at once, outside the undo history until [DesignCommit]. The design is drawn over the preview, so
+     * this never makes the picture render again.
+     */
+    data class DesignLive(val design: Design) : EditAction
+    data object DesignCommit : EditAction
+
+    /** All design elements, the frame, the border and the watermark removed as one undo step. */
+    data object ResetDesign : EditAction
 }
 
 /** The complete editing session for one photo, as an immutable value. */
@@ -155,6 +174,7 @@ data class EditorDocument(
     val effectsDraft: Effects? = null,
     val filterStrengthDraft: Int? = null,
     val layersDraft: Layers? = null,
+    val designDraft: Design? = null,
 ) {
     val state: EditState get() = history.present
     val isCropping: Boolean get() = cropDraft != null
@@ -178,14 +198,20 @@ data class EditorDocument(
     /** What the layer controls show: the opacity or position being dragged, otherwise the committed layers. */
     val effectiveLayers: Layers get() = layersDraft ?: state.layers
 
-    /** Whether something is being dragged right now (the preview then renders at reduced size). */
+    /** What the design controls show: the position or slider being dragged, otherwise the committed design. */
+    val effectiveDesign: Design get() = designDraft ?: state.design
+
+    /**
+     * Whether something is being dragged right now (the preview then renders at reduced size). A design drag is
+     * not counted: the design is drawn over the preview, so the picture underneath stays as it is.
+     */
     val isDragging: Boolean
         get() = adjustDraft != null || gradeDraft != null || effectsDraft != null || filterStrengthDraft != null ||
             layersDraft != null
 
     /** What the preview should draw. */
     val effectiveState: EditState
-        get() = if (!isDragging) {
+        get() = if (!isDragging && designDraft == null) {
             state
         } else {
             state.copy(
@@ -194,6 +220,7 @@ data class EditorDocument(
                 effects = effectiveEffects,
                 filter = effectiveFilter,
                 layers = effectiveLayers,
+                design = effectiveDesign,
             )
         }
 
@@ -286,6 +313,12 @@ data class EditorDocument(
             commitLayers(state.layers.changed(action.id) { it.copy(mask = null) })
         EditAction.ResetLayers ->
             if (state.layers.isNone) this else commit(state.copy(layers = Layers.None))
+        is EditAction.SetDesign -> commitDesign(action.design)
+        is EditAction.DesignLive ->
+            if (!action.design.isValid || action.design == effectiveDesign) this else copy(designDraft = action.design)
+        EditAction.DesignCommit -> designDraft?.let { commitDesign(it) } ?: this
+        EditAction.ResetDesign ->
+            if (state.design.isNone) withoutDrafts() else commit(state.copy(design = Design.None))
         is EditAction.SelectAspect,
         is EditAction.DragCrop,
         EditAction.ResetCrop,
@@ -358,11 +391,22 @@ data class EditorDocument(
             is EditAction.AddMaskOp,
             is EditAction.RemoveMask,
             EditAction.ResetLayers,
+            is EditAction.SetDesign,
+            is EditAction.DesignLive,
+            EditAction.DesignCommit,
+            EditAction.ResetDesign,
             -> this
         }
 
     private fun withoutDrafts(): EditorDocument =
-        copy(adjustDraft = null, gradeDraft = null, effectsDraft = null, filterStrengthDraft = null, layersDraft = null)
+        copy(
+            adjustDraft = null,
+            gradeDraft = null,
+            effectsDraft = null,
+            filterStrengthDraft = null,
+            layersDraft = null,
+            designDraft = null,
+        )
 
     private fun commit(next: EditState): EditorDocument =
         copy(
@@ -372,7 +416,15 @@ data class EditorDocument(
             effectsDraft = null,
             filterStrengthDraft = null,
             layersDraft = null,
+            designDraft = null,
         )
+
+    /** A design that breaks the limits of the model (a corrupt value from outside) is ignored, never stored. */
+    private fun commitDesign(design: Design): EditorDocument = when {
+        !design.isValid -> copy(designDraft = null)
+        design == state.design -> copy(designDraft = null)
+        else -> commit(state.copy(design = design))
+    }
 
     private fun commitLayers(layers: Layers): EditorDocument =
         if (layers == state.layers) withoutDrafts() else commit(state.copy(layers = layers))

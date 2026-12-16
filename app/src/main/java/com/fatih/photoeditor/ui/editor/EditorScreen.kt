@@ -259,6 +259,7 @@ private fun ReadyEditor(
     val effectsSelection = rememberEffectsSelection()
     val retouchSelection = rememberRetouchSelection()
     val layerSelection = rememberLayerSelection()
+    val designSelection = rememberDesignSelection()
     val tab = EditorTab.entries[tabIndex.coerceIn(0, EditorTab.entries.lastIndex)]
     val kind = AdjustmentKind.entries[kindIndex.coerceIn(0, AdjustmentKind.entries.lastIndex)]
     val cropping = state.document.isCropping
@@ -266,6 +267,13 @@ private fun ReadyEditor(
     val painting = tab == EditorTab.RETOUCH && !cropping
     // Likewise the Layer tab: the photo then moves layers and takes mask strokes.
     val layering = tab == EditorTab.LAYERS && !cropping
+    // And the Desain tab: the photo then picks, moves and draws design elements.
+    val designing = tab == EditorTab.DESIGN && !cropping
+
+    // Nothing stays picked once the tab is left, so no frame is left hanging on the photo.
+    LaunchedEffect(designing) {
+        if (!designing) designSelection.select(null)
+    }
 
     // The red tint over what a mask hides is for painting it; it never stays on once the tab is left.
     LaunchedEffect(layering) {
@@ -300,6 +308,7 @@ private fun ReadyEditor(
                     state, onAction, Modifier.weight(1f).fillMaxWidth(),
                     if (painting) retouchSelection else null, retouch,
                     if (layering) layerSelection else null, layers,
+                    if (designing) designSelection else null,
                 )
             }
             Column(
@@ -311,7 +320,8 @@ private fun ReadyEditor(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Controls(
                         state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
-                        effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers, onAction,
+                        effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers,
+                        designSelection, onAction,
                         landscape = true, panelMaxHeight = panelMaxHeight,
                     )
                 }
@@ -327,6 +337,7 @@ private fun ReadyEditor(
                 state, onAction, Modifier.weight(1f).fillMaxWidth(),
                 if (painting) retouchSelection else null, retouch,
                 if (layering) layerSelection else null, layers,
+                if (designing) designSelection else null,
             )
             Column(
                 modifier = Modifier
@@ -336,7 +347,8 @@ private fun ReadyEditor(
             ) {
                 Controls(
                     state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
-                    effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers, onAction,
+                    effectsSelection, filterThumbnails, retouchSelection, retouch, layerSelection, layers,
+                    designSelection, onAction,
                     landscape = false, panelMaxHeight = panelMaxHeight,
                 )
                 if (!cropping) {
@@ -438,11 +450,25 @@ private fun PreviewArea(
     /** Non-null while the Layer tab is open: the photo then moves layers and takes mask strokes. */
     layerSelection: LayerSelection?,
     layers: LayerController,
+    /** Non-null while the Desain tab is open: the photo then picks, moves and draws design elements. */
+    designSelection: DesignSelection?,
 ) {
     val document = state.document
     Box(modifier = modifier.background(AppColors.Canvas)) {
         Crossfade(targetState = document.isCropping, label = "preview") { cropping ->
-            if (layerSelection != null && !cropping) {
+            if (designSelection != null && !cropping) {
+                DesignCanvas(
+                    bitmap = state.display,
+                    logicalWidth = state.preview.width,
+                    logicalHeight = state.preview.height,
+                    version = state.displayVersion,
+                    state = document.state,
+                    design = document.effectiveDesign,
+                    selection = designSelection,
+                    onAction = onAction,
+                    modifier = Modifier.fillMaxSize().padding(8.dp),
+                )
+            } else if (layerSelection != null && !cropping) {
                 LayerCanvas(
                     bitmap = state.display,
                     logicalWidth = state.preview.width,
@@ -487,6 +513,7 @@ private fun PreviewArea(
                     logicalHeight = state.preview.height,
                     version = state.displayVersion,
                     state = document.state,
+                    design = document.effectiveDesign,
                     modifier = Modifier.fillMaxSize().padding(8.dp),
                 )
             }
@@ -514,7 +541,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS }
+private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS, DESIGN }
 
 @Composable
 private fun Controls(
@@ -530,6 +557,7 @@ private fun Controls(
     retouch: RetouchController,
     layerSelection: LayerSelection,
     layers: LayerController,
+    designSelection: DesignSelection,
     onAction: (EditAction) -> Unit,
     landscape: Boolean,
     panelMaxHeight: Dp,
@@ -543,6 +571,7 @@ private fun Controls(
         tab == EditorTab.EFFECTS -> PanelMode.EFFECTS
         tab == EditorTab.RETOUCH -> PanelMode.RETOUCH
         tab == EditorTab.LAYERS -> PanelMode.LAYERS
+        tab == EditorTab.DESIGN -> PanelMode.DESIGN
         else -> PanelMode.TRANSFORM
     }
     AnimatedContent(
@@ -591,6 +620,13 @@ private fun Controls(
                 layers = document.effectiveState.layers,
                 missing = state.missingLayers,
                 controller = layers,
+                onAction = onAction,
+                landscape = landscape,
+                maxHeight = panelMaxHeight,
+            )
+            PanelMode.DESIGN -> DesignPanel(
+                selection = designSelection,
+                design = document.effectiveDesign,
                 onAction = onAction,
                 landscape = landscape,
                 maxHeight = panelMaxHeight,

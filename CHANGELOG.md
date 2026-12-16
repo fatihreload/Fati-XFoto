@@ -1,5 +1,55 @@
 # Changelog
 
+## Stage 7 - Design Tools (0.7.0)
+
+### Ditambahkan
+- Tab **Desain** di editor (tab ketujuh) sesuai bagian H spesifikasi, dengan enam bagian: **Teks** (font, warna,
+  rata kiri/tengah/kanan, tebal, miring, bayangan lunak, garis tepi, latar), **Stiker** (26 stiker vektor buatan sendiri
+  dalam 4 kategori, warnai ulang, balik), **Bentuk** (10 bentuk: isi, garis tepi, tebal, lebar dibanding tinggi, sudut),
+  **Gambar** (pena, spidol, stabilo, neon; penghapus yang membuang satu goresan utuh), **Bingkai** (8 gaya) dengan
+  **border** (tebal dan sudut membulat), dan **Watermark** (teks satu baris, 9 posisi atau diulang memenuhi foto).
+- Pengaturan objek di foto: ketuk untuk memilih, satu jari menggeser, dua jari mengubah ukuran dan memutar, titik bulat
+  di sudut mengubah ukuran dan memutar dengan satu jari, rotasi menempel tiap 15 derajat, tombol Gandakan, Hapus, Naikkan,
+  dan Turunkan. Batas 30 objek, 80 goresan, 8000 titik, dengan pesan bila terlampaui.
+- **Kolase** (layar terpisah, tombol "Buat kolase" di Home): 2 sampai 9 foto lewat Photo Picker, 27 tata letak, 5 bentuk
+  kolase, jarak antar foto, sudut membulat, warna latar, 3 ukuran hasil (1200, 2000, 3000 px), geser dan cubit tiap foto,
+  tukar posisi, keluarkan foto, simpan sebagai JPEG di album aplikasi, dan buka langsung di editor.
+- Mesin desain di `:domain` (tanpa Android): `Design` (model dan batasnya), `DesignScene` (elemen menjadi daftar perintah
+  gambar yang dimainkan **sama** oleh pratinjau dan export), `PathData` / `PathParser` / `PathBuilder`, `StickerCatalog`,
+  `ShapePaths`, `TextLayout`, `DesignHit` (memilih, gestur, penghapus), `DesignDefaults`, dan `DesignCodec`.
+- Mesin kolase di `:domain`: `CollageLayouts`, `CollageAspect`, `CollageQuality`, `CellAdjust`, `CollageMath`.
+- Aksi `SetDesign`, `DesignLive`, `DesignCommit`, `ResetDesign` (draft saat menggeser dan satu langkah undo sesudahnya);
+  semuanya diabaikan saat mode crop.
+- Di `:app`: `DesignDrawer` (memainkan perintah gambar di `Canvas`, dengan font sistem), `DesignExporter`, `DesignCanvas`,
+  `DesignPanel`, `DesignControls`, `CollageDrawer` (foto dilukis dengan `BitmapShader` ke persegi membulat),
+  `CollageExporter` (satu foto di-decode setiap kali, seukuran kebutuhan kotaknya, hasil diturunkan sendiri bila memori
+  kurang), `CollageViewModel`, `CollageCanvas`, `CollageScreen`, `PhotoDecoder.sourceInfo` / `decodeUpright`,
+  `ImageExporter.saveNew`, dan langkah export "Menempelkan desain...".
+- Ikon `ic_design` dan `ic_collage`, serta 144 string Indonesia.
+- `docs/stage7/`: contoh stiker, bingkai, alat desain, dan watermark pada gambar sintetis.
+
+### Diubah
+- Format sesi edit menjadi **v7** (desain disimpan); sesi v1 sampai v6 tetap terbaca.
+- Desain digambar **paling akhir** pada foto jadi (sesudah putar, crop, dan semua penyesuaian), dengan posisi berupa
+  pecahan foto jadi. `RenderSpec.previewKey` tidak menyertakan desain; pratinjau menggambarnya sebagai lapisan di kanvas.
+- `EditState.isOriginal` kini juga menghitung desain (tombol Reset aktif bila hanya desain yang diubah); `hasNoPixelEdits`
+  sengaja tidak, karena yang dimaksud adalah render dasar.
+- Export melewati render piksel bila tidak ada pekerjaan selain desain, lalu menempelkan desain pada foto jadi.
+- Baris tab kini tujuh tab dan tetap bisa digulir bila tidak muat. `SwitchRow` kini bisa diketuk di seluruh barisnya.
+- `ExportFileName.create` punya parameter `tag` (bawaan "edit", tidak berubah untuk foto yang diedit).
+- Versi aplikasi 0.7.0 (`versionCode` 7).
+
+### Pengujian
+- 610 unit test `:domain` (102 baru), dikompilasi dengan `-Werror`. Tes codec yang menyebut 17 bagian atau `v6` diubah
+  menjadi 18 bagian dan `v7` karena formatnya memang berubah.
+- 41 test instrumented baru (total 232): 19 test UI tab Desain, 12 `DesignDrawerTest`, 6 `CollageDrawerTest`, dan 4 tambahan
+  `PhotoDecoderTest`. Belum dijalankan (lihat README).
+- Pemeriksaan visual semua stiker, bingkai, bentuk, kuas, dan watermark (`docs/stage7/`).
+
+### Belum diverifikasi
+- Kompilasi Gradle/AGP sungguhan, semua test instrumented, gestur di layar sungguhan, font sistem dan lebar teks di HP,
+  tampilan tujuh tab di layar sempit, serta kinerja dan memori (terutama kolase 9 foto dan export desain pada foto besar).
+
 ## Stage 6 - Layers and Masking (0.6.0)
 
 ### Ditambahkan

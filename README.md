@@ -8,16 +8,80 @@ pernah diubah, semua keputusan edit disimpan sebagai parameter terpisah.
 - Android 8.0+ (API 26), compile SDK 35
 - Build: Gradle Kotlin DSL, APK dibuat oleh GitHub Actions
 
-## Status: Stage 6 (Layers and Masking)
+## Status: Stage 7 (Design Tools)
 
-Stage 1 sampai Stage 5 sudah dibuild, dipasang, dan dijalankan di perangkat oleh pengguna. Stage 6 (tab **Layer**)
-sudah selesai dikodekan dan lolos semua pemeriksaan yang bisa dilakukan tanpa Android SDK (lihat bagian "Yang
-diverifikasi dan yang belum"), tetapi **belum pernah dikompilasi dengan Gradle/AGP sungguhan** dan **belum pernah
-dicoba di perangkat**. Run GitHub Actions pertama untuk kode Stage 6 adalah kompilasi nyatanya yang pertama.
+Stage 1 sampai Stage 6 sudah dibuild, dipasang, dan dijalankan di perangkat oleh pengguna. Stage 7 (tab **Desain** dan
+layar **Kolase**) sudah selesai dikodekan dan lolos semua pemeriksaan yang bisa dilakukan tanpa Android SDK (lihat
+bagian "Yang diverifikasi dan yang belum"), tetapi **belum pernah dikompilasi dengan Gradle/AGP sungguhan** dan
+**belum pernah dicoba di perangkat**. Run GitHub Actions pertama untuk kode Stage 7 adalah kompilasi nyatanya yang
+pertama.
 
 Nama yang tampil di HP adalah **Fati-X Foto** (`app_name`). Package tetap `com.fatih.photoeditor` karena spesifikasi
 melarang mengubahnya; folder export di galeri juga tetap `Pictures/ProfessionalPhotoEditor` agar foto hasil stage
 sebelumnya tidak terpisah dari yang baru.
+
+### Stage 7: Design Tools
+
+Tab **Desain** (tab ketujuh) punya enam bagian. Semua hasilnya disimpan sebagai parameter, digambar **paling akhir di
+atas foto yang sudah diputar dan di-crop**, jadi warna desain tidak ikut diubah oleh penyesuaian, grading, filter,
+atau efek. Satu perubahan adalah satu langkah undo; menggeser, mengubah ukuran, atau memutar satu objek juga satu
+langkah.
+
+| Fitur (bagian H spesifikasi) | Cara memakai |
+|---|---|
+| Tambah teks | Bagian **Teks**: "Tambah teks", tulis (maksimal 300 huruf, 12 baris), ketuk teks di foto untuk mengubahnya lagi. Rata kiri, tengah, kanan; tebal; miring |
+| Pilih font | 9 keluarga font **bawaan sistem** (Sans, Tipis, Medium, Tebal sekali, Rapat, Serif, Mono, Tulisan tangan, Santai); tiap tombol font ditulis dengan font-nya |
+| Warna teks | 15 warna pilihan |
+| Bayangan teks | Saklar, warna, jarak, blur (lunak), opasitas |
+| Garis tepi teks | Saklar, warna, tebal |
+| Latar teks | Kotak berwarna di belakang teks (tambahan) |
+| Stiker | Bagian **Stiker**: 26 stiker gambar sendiri (vektor) dalam 4 kategori; warnai ulang, balik, ukuran, opasitas |
+| Bentuk | Bagian **Bentuk**: persegi, persegi bulat, elips, segitiga, belah ketupat, segi enam, bintang, hati, garis, panah; isi, garis tepi, tebal garis, lebar dibanding tinggi, sudut |
+| Bingkai | Bagian **Bingkai**: Polaroid, Film, Ganda, Matte, Membulat, Sudut, Vintage, Neon; warna, aksen, tebal |
+| Border | Di bagian yang sama: garis tepi foto dengan tebal dan sudut membulat |
+| Menggambar | Bagian **Gambar**: pena, spidol, stabilo, neon; warna, ukuran, opasitas; **penghapus** yang membuang satu goresan utuh; "Hapus semua gambar" |
+| Watermark | Bagian **Watermark**: teks satu baris, font, warna, ukuran, opasitas, 9 posisi, atau diulang memenuhi foto |
+| Kolase | Layar terpisah dari **Home** ("Buat kolase"): lihat di bawah |
+
+**Mengatur objek.** Ketuk teks, stiker, atau bentuk di foto untuk memilihnya (kotak lime muncul). Satu jari pada objek
+yang terpilih memindahkannya; dua jari mengubah ukuran dan memutarnya; titik bulat di sudut kanan bawah kotak mengubah
+ukuran dan memutar dengan satu jari. Rotasi menempel ke kelipatan 15 derajat bila dekat. Seret di ruang kosong untuk
+menggeser tampilan, cubit untuk zoom (tampilannya saja, bukan desainnya). Ada tombol Gandakan, Hapus, Naikkan, dan
+Turunkan (urutan tumpukan). Di bagian **Gambar** satu jari menggambar dan dua jari zoom dan geser.
+
+**Non-destructive dan identik di pratinjau dan export.** Posisi disimpan sebagai pecahan foto jadi (0..1) dan ukuran
+sebagai pecahan sisi pendek, jadi desain sama di pratinjau kecil dan di export penuh. Pratinjau dan export
+memainkan **daftar perintah gambar yang sama** (`DesignScene` di `:domain`), hanya kanvasnya yang berbeda.
+Pratinjau menggambar desain sebagai lapisan di atas kanvas, tanpa membuat ulang bitmap, jadi menggeser objek tetap
+ringan. Batas: 30 objek (teks, stiker, bentuk), 80 goresan, 8000 titik goresan; di atas itu aplikasi menampilkan
+pesan, bukan error. Format sesi menjadi **v7**; sesi v1 sampai v6 tetap terbaca.
+
+**Kolase.** Dari Home, "Buat kolase": pilih 2 sampai 9 foto lewat Photo Picker, lalu pilih tata letak (27 pilihan,
+tergantung jumlah foto), bentuk (1:1, 4:5, 9:16, 4:3, 16:9), jarak antar foto, sudut membulat, warna latar, dan ukuran
+hasil (1200, 2000, atau 3000 px sisi panjang). Geser foto di dalam kotaknya, cubit untuk memperbesar, "Tukar posisi",
+"Atur ulang foto", "Keluarkan foto". Hasilnya disimpan sebagai JPEG kualitas 95 di `Pictures/ProfessionalPhotoEditor`
+dan bisa langsung dibuka di editor. Foto asli tidak diubah. Saat menyimpan, tiap foto di-decode **satu per satu** dan
+tidak lebih besar dari kebutuhan kotaknya; bila memori kurang, ukuran hasil diturunkan sendiri sampai dua kali.
+
+**Batasan yang perlu diketahui:**
+
+- **Desain tidak mengikuti crop atau putar yang dilakukan sesudahnya.** Posisinya pecahan dari foto jadi, jadi bila
+  foto di-crop sesudah menambah teks, teks tetap di posisi pecahan yang sama pada foto yang baru (bisa terpotong atau
+  tampak bergeser terhadap isi foto). Tambahkan desain setelah crop dan putar selesai.
+- **Desain hanya tampil di pratinjau pada tab Desain dan tab lain, kecuali tab Retus dan Layer** (kanvas keduanya
+  bekerja pada foto sebelum crop). Export selalu menyertakannya.
+- **Hanya font bawaan sistem** yang dipakai (dipanggil dengan nama keluarga), tanpa font yang dibundel dan tanpa
+  impor font. Tampilannya tergantung HP; keluarga yang tidak ada di HP diganti font bawaan.
+- **Penghapus membuang satu goresan utuh**, bukan sebagian goresan. Gambar tidak disimpan sebagai piksel.
+- **Bingkai digambar di dalam foto**, menutup tepinya; kanvas tidak diperbesar. Karena itu ukuran export tidak berubah.
+- **Watermark hanya berupa teks** (satu baris), belum ada logo gambar. Belum ada pengaturan watermark yang diingat
+  untuk foto berikutnya.
+- Stiker adalah gambar vektor buatan sendiri (26 buah); tidak ada impor stiker atau pustaka stiker online.
+- Kolase tidak disimpan: bila aplikasi ditutup sebelum disimpan, pilihan foto dan pengaturannya hilang. Kolase belum
+  punya teks atau stiker; buka hasilnya di editor untuk menambahkannya. Satu foto dalam kolase hanya bisa digeser dan
+  diperbesar, tidak diputar.
+- Gambar contoh di `docs/stage7/` dibuat oleh mesin yang sama di JVM (Java2D dengan metrik font JVM), bukan dari HP:
+  bentuk huruf di HP akan berbeda.
 
 ### Stage 6: Layers and Masking
 
@@ -68,8 +132,8 @@ pada ukurannya di foto.
   disimpan, ditambah, atau dikurangi, dan tidak ada tongkat ajaib; "Warna" memilih piksel dengan warna mirip di
   **seluruh layer**, bukan hanya yang bersambungan.
 - Menyusun ulang lewat tombol Naik dan Turun, bukan seret-dan-lepas.
-- Brush dan Eraser melukis **mask**, bukan piksel. Melukis piksel langsung (dan teks, bentuk, stiker) adalah bagian
-  Stage 7 (Design Tools).
+- Brush dan Eraser melukis **mask**, bukan piksel. Menggambar bebas, teks, bentuk, dan stiker ada di tab Desain
+  (Stage 7).
 - Layer yang sebagian di luar foto dipotong di tepi foto. Rotasi layer bebas, tanpa snap ke sudut.
 - "Salinan foto" berisi foto beserta retusnya **sebelum layer apa pun**, dibaca ulang setiap kali pratinjau digambar.
   Jadi retus yang ditambahkan sesudahnya ikut masuk ke salinan, dan salinan tidak berisi layer lain.
@@ -313,7 +377,7 @@ Di komputer sendiri: `./gradlew :domain:test` (tanpa Android SDK) atau `./gradle
 ```
 domain/        Kotlin murni, tanpa Android. Logika yang diuji paling ketat.
   model/         EditState, Orientation, CropRect, AspectRatio, Adjustments, ColorGrading, Effects, FilterSelection, Retouch,
-                 Layers (Layer, LayerTransform, LayerMask, MaskOp, BlendMode)
+                 Layers (Layer, LayerTransform, LayerMask, MaskOp, BlendMode), Design (elemen, bingkai, border, watermark)
   adjust/        ToneCurve, AdjustmentPipeline, CurveMath, ColorGradePipeline, PixelPipeline,
                  ImagePipeline (efek), Analysis, RenderSpec  (piksel ARGB murni, tanpa Android)
   filter/        FilterCatalog (26 filter), Look
@@ -324,17 +388,21 @@ domain/        Kotlin murni, tanpa Android. Logika yang diuji paling ketat.
                  SkinTools, DetailTools, AcneTool, PatchTools   (retus; piksel ARGB murni, tanpa Android)
   layers/        LayerCompositor, Blend (16 mode W3C), MaskRenderer, PolygonFill, LayerGeometry,
                  SelectionShapes  (komposit dan mask; piksel ARGB murni, tanpa Android)
+  design/        DesignScene (elemen menjadi daftar perintah gambar), PathData/PathParser, StickerCatalog (26 stiker),
+                 ShapePaths, TextLayout, DesignHit (pilih, gestur, penghapus), DesignDefaults  (tanpa Android)
+  collage/       CollageLayouts (27 tata letak), CollageMath, CollageAspect, CellAdjust  (tanpa Android)
   editor/        EditorDocument + EditAction (reducer murni)
   export/        ExportSettings, MemoryPlanner, ExportFileName
-  session/       EditSession + codec berversi (menulis v6, membaca v1 sampai v6)
+  session/       EditSession + codec berversi (menulis v7, membaca v1 sampai v7), DesignCodec
 app/
   data/          MediaRepository, EditSessionStore, MediaPermissions, LutStore, LayerAssetStore
   engine/        PhotoDecoder, GeometryRenderer, DeviceMemory,
                  AdjustmentRenderer, EffectsRenderer, PreviewAdjuster,
                  FilterThumbnails, BitmapSurface, RetouchPreview,
-                 FaceFinder, LayersPreview, LayerExporter, BitmapPair   (Image Processing Engine)
-  export/        ImageExporter                                  (Export Engine)
-  ui/            Compose: theme, components, navigation, home, gallery, editor
+                 FaceFinder, LayersPreview, LayerExporter, BitmapPair,
+                 DesignDrawer (memainkan perintah gambar di Canvas), CollageDrawer   (Image Processing Engine)
+  export/        ImageExporter, CollageExporter                 (Export Engine)
+  ui/            Compose: theme, components, navigation, home, gallery, editor, collage
 ```
 
 Aturan yang dijaga:
@@ -343,7 +411,8 @@ Aturan yang dijaga:
 - Geometri (rotasi, flip, crop) dihitung **satu kali** di `RenderGeometry` dan dipakai pratinjau dan export,
   sehingga hasil keduanya identik.
 - Urutan render: foto asli, retus (pada foto tegak, Stage 5), layer (pada foto tegak, Stage 6), orientasi (EXIF + pengguna), crop, lalu pekerjaan piksel: noise reduction, penyesuaian
-  (Stage 2), color grading (Stage 3), filter, texture/sharpness/clarity, dehaze, vignette, grain (Stage 4).
+  (Stage 2), color grading (Stage 3), filter, texture/sharpness/clarity, dehaze, vignette, grain (Stage 4), dan
+  **terakhir desain** (Stage 7) pada foto jadi.
   Pratinjau, thumbnail filter, dan export semuanya dibuat dari satu `RenderSpec.of(state)`, jadi memakai kode yang
   persis sama. Langkah yang hanya melihat satu piksel (warna) memberi hasil yang sama sebelum atau sesudah
   rotate/crop; efek yang bergantung posisi (vignette, grain) dan ukuran (radius) mendapat `FrameInfo` sehingga
@@ -352,8 +421,8 @@ Aturan yang dijaga:
   pita dan jumlah inti. Ini diuji di domain dan pada `EffectsRenderer`.
 - Kontrol yang sedang digeser disimpan sebagai *draft* di luar riwayat (`AdjustLive` / `GradeLive` / `EffectLive` /
   `FilterStrengthLive`); baru saat jari diangkat (`...Commit`) menjadi satu langkah undo. Aksi penyesuaian, grading,
-  efek, filter, retus, dan layer diabaikan saat mode crop. Posisi dan opasitas layer yang sedang digeser juga *draft*
-  (`LayerTransformLive` / `LayerOpacityLive` lalu `LayerCommit`).
+  efek, filter, retus, layer, dan desain diabaikan saat mode crop. Posisi dan opasitas layer yang sedang digeser juga *draft*
+  (`LayerTransformLive` / `LayerOpacityLive` lalu `LayerCommit`); desain memakai `DesignLive` lalu `DesignCommit`.
 - Retus bekerja lewat `PixelSurface` (membaca dan menulis persegi panjang), sehingga mesinnya ada di `:domain`
   tanpa Android dan diuji di JVM; di HP `BitmapSurface` membungkus bitmap.
 - Stage berikutnya menambah parameter ke `EditState` dan langkah baru di pipeline, bukan mengganti arsitektur.
@@ -361,53 +430,47 @@ Aturan yang dijaga:
 
 ## Yang diverifikasi dan yang belum
 
-Diverifikasi di lingkungan pengembangan (Stage 6):
+Diverifikasi di lingkungan pengembangan (Stage 7):
 
-- **508 unit test `:domain`** dijalankan dan lolos (376 dari Stage 1-5, 132 baru di Stage 6), dikompilasi dengan
-  `-Werror`. Yang baru mencakup: rumus 16 blend mode (hasil yang diketahui untuk warna tertentu, simetri, batas);
-  geometri layer (pemetaan foto ke layer dan kembali pada rotasi, balik, dan skala, serta gestur cubit-putar yang
-  menjaga titik di bawah jari); `MaskRenderer` (goresan, seleksi dengan tepi halus, rentang warna, balik, penambahan
-  satu langkah sama dengan membangun semuanya, dan pembatalan); `LayerCompositor` (opasitas, mask, tepi layer,
-  layer di luar foto, hasil per pita sama dengan sekaligus); pengubah seleksi (`SelectionShapes`, `PointSimplifier`);
-  model dan batasnya; reducer (satu aksi satu langkah undo, draft opasitas dan posisi, diabaikan saat crop);
-  codec layer dan sesi v6 serta pembacaan v1 sampai v5 dan data rusak; dan `NormalizedGeometry` yang kini juga
-  melayani gestur layer pada 8 orientasi.
-- Seluruh kode `:app` dan test instrumented (**191 test, 57 baru di Stage 6**) lolos type-check Kotlin 2.0.21,
+- **610 unit test `:domain`** dijalankan dan lolos (508 dari Stage 1-6, 102 baru di Stage 7), dikompilasi dengan
+  `-Werror`. Yang baru mencakup: model desain dan batasnya (id, urutan, gandakan, geser urutan, batas 30 objek, 80
+  goresan, 8000 titik); `DesignScene` (teks, bayangan lunak, garis tepi, latar, stiker, bentuk, goresan, bingkai,
+  border, watermark tunggal dan berulang; urutan gambar); `PathParser` dan `PathBuilder` serta semua 26 stiker;
+  `DesignHit` (kotak elemen, memilih yang teratas, gestur geser/ukuran/putar, rotasi menempel, penghapus goresan);
+  `DesignDefaults`; codec desain dan sesi **v7** serta pembacaan v1 sampai v6 dan data rusak; aksi desain di reducer
+  (draft dan commit, satu aksi satu undo, diabaikan saat crop); matematika kolase (tata letak menutup kanvas persis,
+  jarak, bagian foto yang tampil, geser dan zoom, tukar, ukuran decode); dan nama file kolase.
+- Seluruh kode `:app` dan test instrumented (**232 test, 41 baru di Stage 7**) lolos type-check Kotlin 2.0.21,
   tetapi terhadap **stub** API Android/Compose yang ditulis tangan, bukan library asli. Kesalahan nama dan tipe
   terdeteksi; ketidakcocokan dengan API asli yang tidak ada di stub tidak. Referensi `R.string` dan `R.drawable`
-  dicek terhadap berkas resource (307 string, semuanya dipakai, tidak ada yang hilang).
-- Pemeriksaan visual semua blend mode dan semua jenis mask pada gambar sintetis (lihat `docs/stage6/`): 16 mode
-  memberi hasil yang sesuai dengan sifat rumusnya (Multiply menggelapkan, Screen mencerahkan, Difference membalik
-  di tempat yang sama, Hue/Saturasi/Warna/Luminositas hanya memindahkan komponennya), kuas lunak dan keras,
-  penghapus, seleksi dengan dan tanpa tepi halus, rentang warna, balik, layer yang sebagian di luar foto.
-- Kecepatan di JVM desktop (2 inti, satu thread), foto 3,1 MP (2048x1536), satu layer yang menutup foto:
-
-  | Pekerjaan | Waktu |
-  |---|---|
-  | Normal, opasitas 100 atau 70 | sekitar 194 ms |
-  | Multiply | 195 ms |
-  | Soft light, layer diputar 17 derajat (menutup sekitar 64 persen foto) | 161 ms |
-  | Hue (mode non-separable) | 291 ms |
-  | Normal dengan mask tepi halus; Multiply dengan mask, diputar | 185 ms; 150 ms |
-  | Membangun mask: seleksi dengan tepi halus / satu goresan 60 titik / rentang warna | 22 ms / 29 ms / 45 ms |
-  | Salinan foto untuk layer "Salinan foto" | 4 ms |
-
-  Di HP angkanya akan lebih besar; **kecepatan di HP sungguhan tidak diukur**. Pratinjau bekerja pada gambar yang
-  lebih kecil dari ini, dan saat menggeser memakai salinan paling lebar 1024 px.
+  dicek terhadap berkas resource (451 string, semuanya dipakai, tidak ada yang hilang).
+- Pemeriksaan visual desain pada gambar sintetis (lihat `docs/stage7/`): 26 stiker, 8 bingkai dan border, font, bayangan,
+  garis tepi, latar teks, putar, opasitas, 10 bentuk, 4 kuas, dan watermark tunggal dan berulang. Gambar dibuat dengan
+  Java2D memakai daftar perintah gambar yang sama dengan aplikasi; gambarnya diperiksa dengan mata dan sesuai.
+- **Kecepatan tidak diukur** untuk Stage 7 (tidak di JVM, apalagi di HP).
 
 **Belum diverifikasi:**
 
-- Build Gradle/AGP sungguhan untuk Stage 6. Lingkungan pengembangan tidak punya akses ke Maven dan Android SDK, jadi
+- Build Gradle/AGP sungguhan untuk Stage 7. Lingkungan pengembangan tidak punya akses ke Maven dan Android SDK, jadi
   run GitHub Actions adalah kompilasi nyata pertama. Bila ada error, kirim log-nya.
-- Semua test instrumented (termasuk 57 yang baru) belum dijalankan. Gestur pada `LayerCanvas` (menggeser, cubit dan
-  putar dengan dua jari, melukis mask, membuat seleksi), `LayerAssetStore` (Photo Picker, rotasi EXIF, PNG dengan
-  transparansi), `LayersPreview` dan `LayerExporter` pada `Bitmap` asli, dan tampilan tab keenam hanya terbukti oleh
-  type-check dan penalaran, bukan oleh penggunaan. Enam tab kini dibuat muat pada layar 360 dp dengan lebar tab
-  minimum 56 dp dan huruf label yang lebih kecil; apakah teksnya masih nyaman dibaca belum dilihat di layar sungguhan.
-- **Arah putar dua jari.** Rumusnya diuji pada 8 orientasi, tetapi apakah `calculateRotation` Compose memberi arah yang
-  sama dengan yang diharapkan (searah jarum jam positif) hanya dari dokumentasinya, belum dicoba.
-- Perilaku memori di HP RAM kecil dengan 8 layer besar, dan lamanya export dengan beberapa layer pada foto besar.
-- Penggunaan Photo Picker bila perangkat tidak punya Google Play services dan modul picker-nya.
+- Semua test instrumented (termasuk 41 yang baru) belum dijalankan. `DesignDrawer` dan `CollageDrawer` pada `Canvas`
+  asli (termasuk font sistem, `BitmapShader` dan sudut membulat), gestur `DesignCanvas` dan `CollageCanvas` (memilih,
+  menggeser, cubit dan putar, menggambar, menghapus), `CollageExporter` dan decode hemat memori, dialog teks dengan
+  keyboard, dan tampilan tujuh tab di layar sempit hanya terbukti oleh type-check dan penalaran.
+- **Bentuk huruf dan lebar teks di HP.** Kotak pilihan teks dihitung dari metrik font Android, tetapi font yang
+  dipakai tiap HP berbeda; tampilan di HP sungguhan belum dilihat.
+- **Arah putar dua jari** pada objek desain dan **tombol bulat di sudut** memakai rumus yang sama dengan Layer; arahnya
+  hanya dari dokumentasi `calculateRotation`, belum dicoba.
+- `PickMultipleVisualMedia` pada HP tanpa Photo Picker (memakai pemilih berkas bawaan; jumlahnya dibatasi dari sisi aplikasi
+  bila pemilih memberi lebih dari 9 foto).
+- Perilaku memori kolase 9 foto pada HP RAM kecil, dan lamanya menyimpan kolase 3000 px.
+
+Diverifikasi sebelumnya (Stage 6; pengguna sudah memasang dan menjalankannya di perangkat):
+
+- 508 unit test `:domain` (132 dari Stage 6): rumus 16 blend mode, geometri layer, `MaskRenderer`, `LayerCompositor`,
+  pengubah seleksi, reducer layer, codec v6, dan `NormalizedGeometry` untuk gestur layer. Pemeriksaan visual semua blend
+  mode dan jenis mask (`docs/stage6/`). Benchmark JVM pada 3,1 MP: komposit satu layer 150 sampai 290 ms, membangun mask
+  22 sampai 45 ms.
 
 Diverifikasi sebelumnya (Stage 5; pengguna sudah memasang dan menjalankannya di perangkat):
 
@@ -443,12 +506,12 @@ Diverifikasi sebelumnya (Stage 1 sampai 4; pengguna sudah memasang dan menjalank
 | 3 | Advanced Color Grading: HSL, RGB curves, color wheels, color balance, LUT (selesai, dipasang dan dijalankan pengguna) |
 | 4 | Filters and Effects: 26 filter, clarity, texture, dehaze, sharpness, noise reduction, vignette, grain (selesai, dipasang dan dijalankan pengguna) |
 | 5 | Professional Retouch: sepuluh alat retus (selesai, dipasang dan dijalankan pengguna) |
-| 6 | Layers and Masking: layer gambar, opasitas, 16 blend mode, mask, kuas, penghapus, seleksi (kode selesai, menunggu build) |
-| 7 | Design Tools |
+| 6 | Layers and Masking: layer gambar, opasitas, 16 blend mode, mask, kuas, penghapus, seleksi (selesai, dipasang dan dijalankan pengguna) |
+| 7 | Design Tools: teks, font, bayangan, garis tepi, stiker, bentuk, bingkai, border, menggambar, watermark, kolase (kode selesai, menunggu build) |
 | 8 | AI Photo Editor (hybrid offline/online, API dapat dikonfigurasi, tanpa API key di APK) |
 | 9 | Advanced Export and Optimization (WebP, resolusi kustom, dan lainnya) |
 
-Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-build dan dicoba. Stage 7 belum dimulai.
+Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-build dan dicoba. Stage 8 belum dimulai.
 
 ## Ikon
 

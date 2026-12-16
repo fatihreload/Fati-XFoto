@@ -327,4 +327,164 @@
     <string name="blend_saturation">Saturasi</string>
     <string name="blend_color">Warna</string>
     <string name="blend_luminosity">Luminositas</string>
+
+    <!-- Stage 7: Desain -->
+    <string name="tab_design">Desain</string>
+    <string name="export_step_design">Menempelkan desain…</string>
+    <string name="design_canvas_description">Foto dengan desain. Ketuk teks, stiker, atau bentuk untuk memilihnya, seret untuk memindahkan.</string>
+    <string name="design_section_text">Teks</string>
+    <string name="design_section_sticker">Stiker</string>
+    <string name="design_section_shape">Bentuk</string>
+    <string name="design_section_draw">Gambar</string>
+    <string name="design_section_frame">Bingkai</string>
+    <string name="design_section_watermark">Watermark</string>
+
+    <string name="design_color_none">Tanpa warna</string>
+    <string name="design_color_item">Warna #%1$s</string>
+    <string name="design_color">Warna</string>
+    <string name="design_size">Ukuran</string>
+    <string name="design_opacity">Opasitas</string>
+    <string name="design_hint_pick">Ketuk satu objek di foto untuk mengubahnya, atau tambahkan yang baru di atas.</string>
+    <string name="design_message_objects">Sudah ada %1$d objek. Hapus satu dulu sebelum menambah lagi.</string>
+    <string name="design_message_strokes">Goresan sudah penuh. Hapus sebagian goresan dulu.</string>
+    <string name="design_reset_all">Hapus semua desain</string>
+    <string name="design_duplicate">Gandakan</string>
+    <string name="design_delete">Hapus</string>
+    <string name="design_forward">Naikkan</string>
+    <string name="design_backward">Turunkan</string>
+
+    <string name="design_add_text">Tambah teks</string>
+    <string name="design_edit_text">Ubah teks</string>
+    <string name="design_text_dialog_new">Teks baru</string>
+    <string name="design_text_dialog_edit">Ubah teks</string>
+    <string name="design_text_hint">Tulis di sini</string>
+    <string name="design_text_empty">Teks tidak boleh kosong.</string>
+    <string name="design_action_add">Tambah</string>
+    <string name="design_action_save">Simpan</string>
+    <string name="design_font">Font</string>
+    <string name="design_bold">Tebal</string>
+    <string name="design_italic">Miring</string>
+    <string name="design_align_left">Rata kiri</string>
+    <string name="design_align_center">Tengah</string>
+    <string name="design_align_right">Rata kanan</string>
+    <string name="design_shadow">Bayangan</string>
+    <string name="design_shadow_distance">Jarak bayangan</string>
+    <string name="design_shadow_blur">Blur bayangan</string>
+    <string name="design_shadow_opacity">Opasitas bayangan</string>
+    <string name="design_outline">Garis tepi</string>
+    <string name="design_outline_width">Tebal garis tepi</string>
+    <string name="design_backdrop">Latar di belakang teks</string>
+
+    <string name="design_tint">Warnai stiker</string>
+    <string name="design_tint_hint">Pilih \"Tanpa warna\" untuk kembali ke warna asli stiker.</string>
+    <string name="design_flip">Balik</string>
+
+    <string name="design_fill">Isi</string>
+    <string name="design_stroke">Garis</string>
+    <string name="design_stroke_width">Tebal garis</string>
+    <string name="design_aspect">Lebar dibanding tinggi</string>
+    <string name="design_corner">Sudut membulat</string>
+
+    <string name="design_brush_size">Ukuran kuas</string>
+    <string name="design_eraser_size">Ukuran penghapus</string>
+    <string name="design_eraser">Penghapus</string>
+    <string name="design_draw_hint">Gambar dengan satu jari. Dua jari untuk memperbesar dan menggeser foto.</string>
+    <string name="design_eraser_hint">Sentuh goresan untuk menghapusnya. Penghapus membuang satu goresan utuh.</string>
+    <string name="design_clear_drawing">Hapus semua gambar</string>
+
+    <string name="design_frame_none">Tanpa bingkai</string>
+    <string name="design_frame_color">Warna bingkai</string>
+    <string name="design_frame_accent">Warna aksen</string>
+    <string name="design_frame_thickness">Tebal bingkai</string>
+    <string name="design_border">Garis tepi foto</string>
+    <string name="design_border_thickness">Tebal garis tepi</string>
+    <string name="design_border_radius">Sudut foto membulat</string>
+
+    <string name="design_watermark_on">Watermark teks</string>
+    <string name="design_watermark_default">© Nama Anda</string>
+    <string name="design_watermark_hint">Tempelkan nama atau akun Anda di foto. Watermark ikut tersimpan saat ekspor.</string>
+    <string name="design_watermark_tiled">Ulangi memenuhi foto</string>
+    <string name="design_watermark_position">Posisi</string>
+
+    <string name="font_sans">Sans</string>
+    <string name="font_light">Tipis</string>
+    <string name="font_medium">Medium</string>
+    <string name="font_black">Tebal sekali</string>
+    <string name="font_condensed">Rapat</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Mono</string>
+    <string name="font_cursive">Tulisan tangan</string>
+    <string name="font_casual">Santai</string>
+
+    <string name="shape_rect">Persegi</string>
+    <string name="shape_round">Persegi bulat</string>
+    <string name="shape_ellipse">Elips</string>
+    <string name="shape_triangle">Segitiga</string>
+    <string name="shape_diamond">Belah ketupat</string>
+    <string name="shape_hexagon">Segi enam</string>
+    <string name="shape_star">Bintang</string>
+    <string name="shape_heart">Hati</string>
+    <string name="shape_line">Garis</string>
+    <string name="shape_arrow">Panah</string>
+
+    <string name="brush_pen">Pena</string>
+    <string name="brush_marker">Spidol</string>
+    <string name="brush_highlighter">Stabilo</string>
+    <string name="brush_neon">Neon</string>
+
+    <string name="frame_polaroid">Polaroid</string>
+    <string name="frame_film">Film</string>
+    <string name="frame_double">Ganda</string>
+    <string name="frame_mat">Matte</string>
+    <string name="frame_rounded">Membulat</string>
+    <string name="frame_corners">Sudut</string>
+    <string name="frame_vintage">Vintage</string>
+    <string name="frame_neon">Neon</string>
+
+    <string name="position_top_left">Kiri atas</string>
+    <string name="position_top">Atas</string>
+    <string name="position_top_right">Kanan atas</string>
+    <string name="position_left">Kiri</string>
+    <string name="position_center">Tengah</string>
+    <string name="position_right">Kanan</string>
+    <string name="position_bottom_left">Kiri bawah</string>
+    <string name="position_bottom">Bawah</string>
+    <string name="position_bottom_right">Kanan bawah</string>
+
+    <!-- Stage 7: Kolase -->
+    <string name="home_collage">Buat kolase</string>
+    <string name="home_collage_hint">Gabungkan 2 sampai 9 foto</string>
+    <string name="collage_title">Kolase</string>
+    <string name="collage_save">Simpan</string>
+    <string name="collage_saving">Menyimpan kolase…</string>
+    <string name="collage_saving_progress">Foto %1$d dari %2$d</string>
+    <string name="collage_open_editor">Buka di editor</string>
+    <string name="collage_error_read">Salah satu foto tidak bisa dibaca lagi. Tambahkan lagi fotonya lalu coba simpan.</string>
+    <string name="collage_error_memory">Memori tidak cukup untuk ukuran ini. Pilih ukuran hasil yang lebih kecil.</string>
+    <string name="collage_notice_limit">Satu kolase paling banyak berisi %1$d foto. Foto selebihnya tidak dipakai.</string>
+    <string name="collage_notice_skipped">Ada foto yang tidak bisa dibuka, jadi dilewati.</string>
+    <string name="collage_empty_title">Gabungkan beberapa foto jadi satu</string>
+    <string name="collage_empty_hint">Pilih %1$d sampai %2$d foto dari galeri. Fotonya tidak diubah.</string>
+    <string name="collage_pick">Pilih foto</string>
+    <string name="collage_loading">Membuka foto…</string>
+    <string name="collage_add">Tambah foto</string>
+    <string name="collage_count">%1$d dari %2$d foto</string>
+    <string name="collage_swap">Tukar posisi</string>
+    <string name="collage_swap_hint">Ketuk kotak lain untuk bertukar tempat dengan foto ini.</string>
+    <string name="collage_reset_cell">Atur ulang foto</string>
+    <string name="collage_remove">Keluarkan foto</string>
+    <string name="collage_cell_hint">Geser foto di dalam kotaknya dan cubit untuk memperbesar.</string>
+    <string name="collage_pick_hint">Ketuk satu kotak untuk memilihnya. Geser untuk mengatur bagian foto yang tampil, cubit untuk memperbesar.</string>
+    <string name="collage_section_layout">Tata letak</string>
+    <string name="collage_need_more">Tambahkan satu foto lagi untuk memilih tata letak.</string>
+    <string name="collage_layout_item">Tata letak %1$d</string>
+    <string name="collage_section_shape">Bentuk kolase</string>
+    <string name="collage_gap">Jarak antar foto</string>
+    <string name="collage_corner">Sudut membulat</string>
+    <string name="collage_background">Warna latar</string>
+    <string name="collage_quality">Ukuran hasil</string>
+    <string name="collage_quality_small">Kecil · %1$d px</string>
+    <string name="collage_quality_medium">Sedang · %1$d px</string>
+    <string name="collage_quality_large">Besar · %1$d px</string>
+    <string name="collage_canvas_description">Pratinjau kolase berisi %1$d foto</string>
 </resources>

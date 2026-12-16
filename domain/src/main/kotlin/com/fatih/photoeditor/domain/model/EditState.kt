@@ -11,7 +11,11 @@ package com.fatih.photoeditor.domain.model
  * before or after turning and cropping. Effects look at neighbouring pixels or at the position
  * inside the finished frame, so they are always calculated for the cropped, turned picture.
  *
- * Later stages add design tools and so on here.
+ * The [design] (text, stickers, shapes, drawing, frame, border, watermark) is drawn last, over the finished,
+ * turned and cropped picture, so its colours are never graded and its place is relative to the picture the
+ * person sees. Turning or cropping after adding design elements leaves them where they are on the new picture.
+ *
+ * Later stages add the AI tools and so on here.
  */
 data class EditState(
     val orientation: Orientation = Orientation.Identity,
@@ -22,13 +26,20 @@ data class EditState(
     val filter: FilterSelection? = null,
     val retouch: Retouch = Retouch.None,
     val layers: Layers = Layers.None,
+    val design: Design = Design.None,
 ) {
     val isOriginal: Boolean
-        get() = orientation.isIdentity && crop.isFull && hasNoPixelEdits
+        get() = orientation.isIdentity && crop.isFull && hasNoPixelEdits && design.isNone
 
-    /** Nothing here changes a pixel: no retouching, layers, adjustments, grading, effects or filter (turning and cropping aside). */
+    /**
+     * Nothing here changes a pixel of the edited photo: no retouching, layers, adjustments, grading, effects or
+     * filter (turning and cropping aside). The [design] is not counted: it is drawn over the finished picture,
+     * after all of these (see [hasNoDesign]).
+     */
     val hasNoPixelEdits: Boolean
         get() = adjustments.isNone && grading.isNone && effects.isNone && filter == null && retouch.isNone && layers.isNone
+
+    val hasNoDesign: Boolean get() = design.isNone
 
     fun rotateLeft(): EditState = reoriented(Orientation.RotateLeft)
     fun rotateRight(): EditState = reoriented(Orientation.RotateRight)

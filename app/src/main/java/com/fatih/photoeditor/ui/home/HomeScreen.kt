@@ -57,6 +57,7 @@ import com.fatih.photoeditor.ui.theme.AppColors
 fun HomeScreen(
     onOpenPhoto: (Uri) -> Unit,
     onOpenGallery: () -> Unit,
+    onOpenCollage: () -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -88,10 +89,14 @@ fun HomeScreen(
                     OpenPhotoCard(pickPhoto, Modifier.weight(1f))
                     GalleryCard(onOpenGallery, Modifier.weight(1f))
                 }
+                Spacer(Modifier.height(12.dp))
+                CollageCard(onOpenCollage, Modifier.fillMaxWidth())
             } else {
                 OpenPhotoCard(pickPhoto, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(12.dp))
                 GalleryCard(onOpenGallery, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                CollageCard(onOpenCollage, Modifier.fillMaxWidth())
             }
             Spacer(Modifier.height(32.dp))
             Text(
@@ -177,6 +182,19 @@ private fun GalleryCard(onClick: () -> Unit, modifier: Modifier) {
         icon = R.drawable.ic_gallery,
         title = stringResource(R.string.home_browse_gallery),
         hint = stringResource(R.string.home_browse_gallery_hint),
+        container = AppColors.Panel,
+        content = AppColors.TextPrimary,
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun CollageCard(onClick: () -> Unit, modifier: Modifier) {
+    ActionCard(
+        icon = R.drawable.ic_collage,
+        title = stringResource(R.string.home_collage),
+        hint = stringResource(R.string.home_collage_hint),
         container = AppColors.Panel,
         content = AppColors.TextPrimary,
         onClick = onClick,

@@ -8,6 +8,7 @@ import com.fatih.photoeditor.data.MediaRepository
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.LayerExporter
 import com.fatih.photoeditor.engine.PhotoDecoder
+import com.fatih.photoeditor.export.CollageExporter
 import com.fatih.photoeditor.export.ImageExporter
 
 /** Hand-written dependency injection: small, explicit and easy to follow. */
@@ -17,6 +18,7 @@ class AppContainer(context: Context) {
     val lutStore = LutStore(context)
     val layerAssets = LayerAssetStore(context)
     val imageExporter = ImageExporter(context, photoDecoder, deviceMemory, lutStore, LayerExporter(layerAssets))
+    val collageExporter = CollageExporter(photoDecoder, imageExporter)
     val mediaRepository = MediaRepository(context)
     val sessionStore = EditSessionStore(context)
 

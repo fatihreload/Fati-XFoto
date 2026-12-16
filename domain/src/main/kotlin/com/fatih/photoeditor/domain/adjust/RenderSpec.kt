@@ -5,6 +5,7 @@ import com.fatih.photoeditor.domain.geometry.FrameInfo
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.lut.Lut3D
 import com.fatih.photoeditor.domain.model.CropRect
+import com.fatih.photoeditor.domain.model.Design
 import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.model.Orientation
@@ -87,7 +88,7 @@ class RenderSpec(
         /**
          * What the preview picture depends on, and nothing else. Two states with the same key give the
          * same preview, so the editor renders again only when the key changes: turning or cropping
-         * matters only while an effect is on, because effects sit relative to the crop frame.
+         * matters only while an effect is on, because effects sit relative to the crop frame. The design is left out.
          */
         fun previewKey(state: EditState): EditState {
             val effects = state.effects + (presetOf(state)?.let { it.look.at(state.filter?.strength ?: 0).effects } ?: Effects.None)
@@ -95,6 +96,8 @@ class RenderSpec(
             return state.copy(
                 orientation = if (frame) state.orientation else Orientation(),
                 crop = if (frame) state.crop else CropRect.Full,
+                // The design is drawn over the picture as it is shown, so it never needs the preview redone.
+                design = Design.None,
             )
         }
 

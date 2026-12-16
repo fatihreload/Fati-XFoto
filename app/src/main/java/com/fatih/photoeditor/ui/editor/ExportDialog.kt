@@ -170,6 +170,7 @@ private fun ExportProgress(step: ExportStep) {
         ExportStep.LAYERING -> R.string.export_step_layers to 0.42f
         ExportStep.RENDERING -> R.string.export_step_rendering to 0.5f
         ExportStep.ADJUSTING -> R.string.export_step_adjusting to 0.7f
+        ExportStep.DESIGNING -> R.string.export_step_design to 0.8f
         ExportStep.SAVING -> R.string.export_step_saving to 0.9f
     }
     val progress by animateFloatAsState(targetValue = target, label = "export")

@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
+import com.fatih.photoeditor.domain.collage.CollageMath
 import com.fatih.photoeditor.domain.export.MemoryPlanner
 import com.fatih.photoeditor.domain.geometry.PixelRect
 import com.fatih.photoeditor.domain.model.EditState
@@ -65,6 +66,35 @@ class PhotoDecoder(private val context: Context, private val memory: DeviceMemor
                 .also { decoded.recycle() }
         }
         LoadedPhoto(upright, info)
+    }
+
+    /** The facts about a file without decoding its pixels. */
+    fun sourceInfo(uri: Uri): SourceInfo = readInfo(uri)
+
+    /**
+     * The picture as it should be seen (EXIF turn applied) with a longer side of about [neededLongSide] pixels:
+     * never less unless the file itself is smaller. With [exact] the decoder scales it to that size, otherwise
+     * it only reduces by a power of two, so the result can be up to twice as long (and decodes faster). Used by
+     * the collage, which keeps many pictures at once and must not hold more pixels than it draws.
+     */
+    fun decodeUpright(uri: Uri, info: SourceInfo, neededLongSide: Int, exact: Boolean): Bitmap {
+        val longSide = max(info.rawWidth, info.rawHeight)
+        val needed = neededLongSide.coerceAtLeast(1)
+        val options = decodeOptions(CollageMath.sampleSize(longSide, needed))
+        val sampledEdge = longSide / options.inSampleSize
+        if (exact && sampledEdge > needed) {
+            options.inScaled = true
+            options.inDensity = sampledEdge
+            options.inTargetDensity = needed
+        }
+        val decoded = withStream(uri) { BitmapFactory.decodeStream(it, null, options) }
+            ?: throw UnsupportedImageException()
+        decoded.density = Bitmap.DENSITY_NONE
+        return if (info.exifOrientation.isIdentity) {
+            decoded
+        } else {
+            GeometryRenderer.render(decoded, EditState(info.exifOrientation)).also { decoded.recycle() }
+        }
     }
 
     /**

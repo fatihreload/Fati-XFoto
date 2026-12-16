@@ -47,6 +47,12 @@ class ExportPlanningTest {
         assertEquals("photo_edit_x.jpg", ExportFileName.create("../..", "x", ExportFormat.JPEG))
     }
 
+    @Test
+    fun aCollageNameHasNoEditTag() {
+        assertEquals("Kolase_20261208_101500.jpg", ExportFileName.create("Kolase", "20261208_101500", ExportFormat.JPEG, tag = null))
+        assertEquals("Kolase_foto_x.png", ExportFileName.create("Kolase", "x", ExportFormat.PNG, tag = "foto"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun qualityOutOfRangeIsRejected() {
         ExportSettings(quality = 101)

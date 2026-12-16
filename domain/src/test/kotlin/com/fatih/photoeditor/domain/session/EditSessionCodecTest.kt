@@ -64,15 +64,26 @@ class EditSessionCodecTest {
     }
 
     @Test
-    fun savedTextIsVersionSix() {
+    fun savedTextIsVersionSeven() {
         val text = EditStateCodec.encode(EditState(adjustments = Adjustments(exposure = 7)))
         val zeros24 = List(24) { 0 }.joinToString(",")
         val curve = "0:0,1000:1000"
         assertEquals(
-            "v6;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
-                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;-;-;-",
+            "v7;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;-;-;-;-",
             text,
         )
+    }
+
+    @Test
+    fun versionSixTextStillReads() {
+        val zeros24 = List(24) { 0 }.joinToString(",")
+        val curve = "0:0,1000:1000"
+        val v6 = "v6;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+            "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30;-;-;-"
+        val state = EditStateCodec.decode(v6)
+        assertEquals(7, state?.adjustments?.exposure)
+        assertEquals(com.fatih.photoeditor.domain.model.Design.None, state?.design)
     }
 
     @Test

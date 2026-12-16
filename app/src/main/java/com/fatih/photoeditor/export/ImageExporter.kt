@@ -22,6 +22,7 @@ import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.engine.BitmapSurface
 import com.fatih.photoeditor.engine.EffectsRenderer
+import com.fatih.photoeditor.engine.DesignExporter
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.GeometryRenderer
 import com.fatih.photoeditor.engine.LayerExporter
@@ -40,7 +41,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class ExportStep { DECODING, RETOUCHING, LAYERING, RENDERING, ADJUSTING, SAVING }
+enum class ExportStep { DECODING, RETOUCHING, LAYERING, RENDERING, ADJUSTING, DESIGNING, SAVING }
 
 /** Size the export will have; [reducedForMemory] means the device cannot do full size. */
 data class ExportSize(val width: Int, val height: Int, val reducedForMemory: Boolean)
@@ -108,6 +109,13 @@ class ImageExporter(
         result
     }
 
+    /**
+     * Saves a finished picture that the app made itself (a collage) in the app's album, under a new name that
+     * starts with [baseName].
+     */
+    suspend fun saveNew(bitmap: Bitmap, baseName: String, settings: ExportSettings): ExportResult =
+        withContext(Dispatchers.IO) { save(bitmap, baseName, settings, reduced = false, tag = null) }
+
     /** Geometry against the stored pixels: camera rotation first, then the user's. */
     private fun storedPlan(info: SourceInfo, state: EditState): RenderPlan =
         RenderGeometry.plan(
@@ -120,7 +128,8 @@ class ImageExporter(
         val whole = !state.retouch.isNone || state.layers.shown.isNotEmpty()
         val needsCopy = whole ||
             !info.exifOrientation.then(state.orientation).isIdentity ||
-            !state.hasNoPixelEdits
+            !state.hasNoPixelEdits ||
+            !state.design.isNone
         // Retouching and layers are placed on the whole photo, so the whole photo has to fit, not only the crop.
         val width = if (whole) info.rawWidth else plan.sourceRect.width
         val height = if (whole) info.rawHeight else plan.sourceRect.height
@@ -156,12 +165,11 @@ class ImageExporter(
             renderRetouched(uri, info, state, settings, sample, onStep)
         }
         val spec = specFor(state)
-        if (spec.isIdentity) return geometric
+        if (spec.isIdentity && state.design.isNone) return geometric
 
         // The picture is turned and cropped first (fewer pixels), then every pixel edit is applied
         // to the finished picture, in place when possible. Effects that depend on position, such as
         // the vignette, are described relative to this finished picture.
-        onStep(ExportStep.ADJUSTING)
         val target = if (geometric.isMutable) {
             geometric
         } else {
@@ -170,7 +178,15 @@ class ImageExporter(
             geometric.recycle()
             copy
         }
-        EffectsRenderer.applyInPlace(target, spec.forFinishedPicture(target.width, target.height))
+        if (!spec.isIdentity) {
+            onStep(ExportStep.ADJUSTING)
+            EffectsRenderer.applyInPlace(target, spec.forFinishedPicture(target.width, target.height))
+        }
+        // The design is drawn last, over the finished picture, so its colours are never graded.
+        if (!state.design.isNone) {
+            onStep(ExportStep.DESIGNING)
+            DesignExporter.apply(target, state.design)
+        }
         return target
     }
 
@@ -283,9 +299,10 @@ class ImageExporter(
         originalName: String,
         settings: ExportSettings,
         reduced: Boolean,
+        tag: String? = "edit",
     ): ExportResult {
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val fileName = ExportFileName.create(originalName, timestamp, settings.format)
+        val fileName = ExportFileName.create(originalName, timestamp, settings.format, tag)
         val (uri, savedName) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             saveToMediaStore(bitmap, fileName, settings)
         } else {
