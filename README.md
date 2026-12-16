@@ -525,3 +525,12 @@ Stage berikutnya baru dikerjakan setelah stage sebelumnya terbukti berhasil di-b
 
 Sumber ikon ada di `design/icon/` (SVG, PNG 512 px, dan pratinjau). Ikon adaptive (termasuk versi
 monokrom untuk Android 13+) ada di `app/src/main/res/`.
+
+## Membuat APK Release (GitHub Actions)
+
+1. Buat keystore rilis pribadi dengan `keytool` (contoh perintah ada di panduan ChatGPT yang menyertai ZIP ini). Simpan file `.jks` dan kata sandinya dengan aman; jangan commit ke Git.
+2. Encode keystore menjadi Base64 lalu tambahkan empat GitHub Actions repository secrets: `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, dan `RELEASE_KEY_PASSWORD`.
+3. Buka tab **Actions**, pilih workflow **Build Fati-X Foto Release APK**, lalu tekan **Run workflow**.
+4. Setelah selesai, unduh artifact **Fati-X-Foto-release-apk**. APK yang dihasilkan telah ditandatangani dengan keystore rilis milik pemilik aplikasi.
+
+Jangan gunakan debug keystore untuk distribusi publik. Kehilangan keystore rilis berarti pembaruan aplikasi dengan identitas tanda tangan yang sama tidak dapat diterbitkan.
