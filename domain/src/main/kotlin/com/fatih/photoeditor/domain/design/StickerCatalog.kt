@@ -335,7 +335,7 @@ object StickerCatalog {
             part("R 8 48 20 34 7 R 72 48 20 34 7", 0x3A86FF, tint = true),
         )),
         Sticker("wifi", "Wi-Fi", StickerCategory.SOCIAL, listOf(
-            part("M 8 36 Q 50 -2 92 36 L 82 48 Q 50 18 18 48 Z M 26 58 Q 50 36 74 58 L 64 70 Q 50 58 36 70 Z", 0x3A86FF, tint = true),
+            part("M 8 36 Q 50 0 92 36 L 82 48 Q 50 18 18 48 Z M 26 58 Q 50 36 74 58 L 64 70 Q 50 58 36 70 Z", 0x3A86FF, tint = true),
             part("O 50 84 8", 0x3A86FF, tint = true),
         )),
         // ---- Romantis -----------------------------------------------------------------------
