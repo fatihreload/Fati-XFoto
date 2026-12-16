@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 /** Within this many steps of zero a slider snaps to exactly zero. */
 private const val ZERO_SNAP = 2
 
-enum class ColorSection { HSL, CURVES, WHEELS, BALANCE, LUT }
+enum class ColorSection { HSL, CURVES, WHEELS, BALANCE, LUT, SELECTIVE_COLOR, SPLIT_TONING }
 
 /** Which section, band, curve, wheel and tonal range are selected; kept across rotation. */
 class ColorSelection internal constructor(
@@ -137,6 +137,9 @@ fun ColorPanel(
             ColorSection.WHEELS -> WheelsSection(grading, selection, onAction, landscape)
             ColorSection.BALANCE -> BalanceSection(grading, selection, onAction)
             ColorSection.LUT -> LutSection(grading, luts, onAction)
+            // Named workflow aliases expose the existing HSL and tonal-wheel editors directly.
+            ColorSection.SELECTIVE_COLOR -> HslSection(grading, selection, onAction)
+            ColorSection.SPLIT_TONING -> WheelsSection(grading, selection, onAction, landscape)
         }
     }
 }
@@ -513,6 +516,8 @@ private fun ColorSection.label(): String = stringResource(
         ColorSection.WHEELS -> R.string.color_section_wheels
         ColorSection.BALANCE -> R.string.color_section_balance
         ColorSection.LUT -> R.string.color_section_lut
+        ColorSection.SELECTIVE_COLOR -> R.string.color_section_selective
+        ColorSection.SPLIT_TONING -> R.string.color_section_split_toning
     },
 )
 

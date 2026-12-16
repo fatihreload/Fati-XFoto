@@ -91,7 +91,7 @@
     <string name="adj_blacks">Blacks</string>
     <string name="adj_saturation">Saturation</string>
     <string name="adj_vibrance">Vibrance</string>
-    <string name="adj_temperature">Temperature</string>
+    <string name="adj_temperature">Color Temperature</string>
     <string name="adj_tint">Tint</string>
     <string name="adjust_reset_all">Atur ulang semua</string>
     <string name="adjust_reset_one">Atur ulang %1$s</string>
@@ -102,10 +102,12 @@
     <!-- Stage 3: colour grading -->
     <string name="tab_color">Warna</string>
     <string name="color_section_hsl">HSL</string>
-    <string name="color_section_curves">Kurva</string>
-    <string name="color_section_wheels">Roda</string>
+    <string name="color_section_curves">Tone Curve / RGB Curves</string>
+    <string name="color_section_wheels">Color Wheels</string>
     <string name="color_section_balance">Balance</string>
     <string name="color_section_lut">LUT</string>
+    <string name="color_section_selective">Selective Color</string>
+    <string name="color_section_split_toning">Split Toning</string>
     <string name="color_reset_section">Atur ulang bagian ini</string>
 
     <string name="hsl_red">Merah</string>
@@ -158,7 +160,7 @@
     <string name="lut_builtin_mono">Hitam putih</string>
 
     <!-- Stage 4: filters and effects -->
-    <string name="tab_effects">Efek</string>
+    <string name="tab_effects">Detail &amp; Effects</string>
     <string name="fx_section_filter">Filter</string>
     <string name="fx_section_detail">Detail</string>
     <string name="fx_section_vignette">Vignette</string>

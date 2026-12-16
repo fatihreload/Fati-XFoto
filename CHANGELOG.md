@@ -1,3 +1,14 @@
+# Stage 10 – Fati-X Foto: menu completeness update
+
+- Added direct **Selective Color** entry in Color Grading, opening the existing HSL editor.
+- Added direct **Split Toning** entry in Color Grading, opening the existing tonal Color Wheels editor.
+- Clarified **Tone Curve / RGB Curves**, **Color Wheels**, and **Color Temperature** labels.
+- Clarified the Effects tab as **Detail & Effects**; the existing controls include Clarity, Texture, Dehaze, Sharpness, Noise Reduction, Vignette, and Grain.
+- Audited existing Layer and Design panels: image layer add/duplicate/delete/reorder, opacity, blend modes, masks/brush/eraser/selections, text styling, stickers, shapes, drawing, frames, watermark, and collage are already present in their respective panels/features. No duplicate implementations were added.
+- Existing edit-state serialization and project package identity are preserved.
+
+Note: Selective Color and Split Toning are menu shortcuts to the current HSL and Color Wheels implementations, respectively; they are not separate new processing engines. Color Temperature remains the existing Temperature adjustment.
+
 # Changelog
 
 ## Stage 10 — Rebranding Fati-X Foto
