@@ -284,7 +284,7 @@ object StickerCatalog {
         )),
         Sticker("confetti", "Konfeti", StickerCategory.CELEBRATION, listOf(
             part("R 12 12 10 26 3 M 68 8 L 82 18 L 76 26 L 62 16 Z M 20 70 L 32 64 L 38 76 L 26 82 Z M 72 64 L 88 72 L 82 86 L 66 78 Z M 42 38 L 56 32 L 62 46 L 48 52 Z", 0xFF6B6B, tint = true),
-            part("O 48 12 5 M 16 48 6 M 86 42 5 M 52 88 6", 0xFFB703, tint = true),
+            part("O 48 12 5 O 16 48 6 O 86 42 5 O 52 88 6", 0xFFB703, tint = true),
         )),
         Sticker("partyhat", "Topi pesta", StickerCategory.CELEBRATION, listOf(
             part("M 50 6 L 12 88 Q 50 72 88 88 Z", 0x9B5DE5, tint = true),
@@ -305,7 +305,7 @@ object StickerCatalog {
             part("R 12 30 76 62 8", 0xD97736, tint = true),
             part("R 34 14 32 18 5", 0xD97736, tint = true),
             part("R 44 38 12 44 3", 0xF4D6B0, tint = true),
-            part("R 18 88 12 6 2 M 70 88 12 6 2", 0x6B4226, tint = true),
+            part("R 18 88 12 6 2 R 70 88 12 6 2", 0x6B4226, tint = true),
         )),
         Sticker("camera", "Kamera", StickerCategory.TRAVEL, listOf(
             part("R 8 28 84 58 9", 0x455A64, tint = true),
@@ -324,7 +324,7 @@ object StickerCatalog {
         Sticker("chat", "Pesan", StickerCategory.SOCIAL, listOf(
             part("R 8 14 84 62 16", 0x3A86FF, tint = true),
             part("M 26 72 L 18 94 L 48 72 Z", 0x3A86FF, tint = true),
-            part("O 32 45 5 M 50 45 5 M 68 45 5", 0xFFFFFF, tint = true),
+            part("O 32 45 5 O 50 45 5 O 68 45 5", 0xFFFFFF, tint = true),
         )),
         Sticker("play", "Putar", StickerCategory.SOCIAL, listOf(
             part("O 50 50 46", 0xE63946, tint = true),
@@ -332,7 +332,7 @@ object StickerCatalog {
         )),
         Sticker("headphones", "Headphone", StickerCategory.SOCIAL, listOf(
             part("M 12 54 C 12 4 88 4 88 54 L 78 54 C 78 20 22 20 22 54 Z", 0x455A64, tint = true),
-            part("R 8 48 20 34 7 M 72 48 20 34 7", 0x3A86FF, tint = true),
+            part("R 8 48 20 34 7 R 72 48 20 34 7", 0x3A86FF, tint = true),
         )),
         Sticker("wifi", "Wi-Fi", StickerCategory.SOCIAL, listOf(
             part("M 8 36 Q 50 -2 92 36 L 82 48 Q 50 18 18 48 Z M 26 58 Q 50 36 74 58 L 64 70 Q 50 58 36 70 Z", 0x3A86FF, tint = true),
