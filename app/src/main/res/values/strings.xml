@@ -210,6 +210,33 @@
     <string name="filter_moody">Moody</string>
     <string name="filter_urban">Urban</string>
     <string name="filter_food">Makanan</string>
+    <string name="filter_neon_night">Neon Malam</string>
+    <string name="filter_cyberpunk">Cyberpunk</string>
+    <string name="filter_dreamy">Dreamy</string>
+    <string name="filter_soft_skin">Kulit Lembut</string>
+    <string name="filter_wedding">Pernikahan</string>
+    <string name="filter_pastel">Pastel</string>
+    <string name="filter_sunset_glow">Cahaya Senja</string>
+    <string name="filter_desert">Gurun</string>
+    <string name="filter_autumn">Musim Gugur</string>
+    <string name="filter_aqua">Aqua</string>
+    <string name="filter_emerald">Emerald</string>
+    <string name="filter_spring">Musim Semi</string>
+    <string name="filter_winter">Musim Dingin</string>
+    <string name="filter_noir">Noir</string>
+    <string name="filter_dramatic">Dramatis</string>
+    <string name="filter_instant_film">Instant Film</string>
+    <string name="filter_polaroid">Polaroid</string>
+    <string name="filter_retro_80s">Retro 80-an</string>
+    <string name="filter_bleach_bypass">Bleach Bypass</string>
+    <string name="filter_teal_shadow">Teal Shadow</string>
+    <string name="filter_studio">Studio</string>
+    <string name="filter_product_clean">Produk Bersih</string>
+    <string name="filter_macro_detail">Detail Makro</string>
+    <string name="filter_soft_bloom_look">Soft Bloom Look</string>
+    <string name="filter_film_grain">Film Grain</string>
+    <string name="filter_vignette_focus">Fokus Vignette</string>
+    <string name="filter_crisp_detail">Detail Tajam</string>
 
     <!-- Stage 5: Retus -->
     <string name="tab_retouch">Retus</string>

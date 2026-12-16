@@ -277,6 +277,115 @@ object FilterCatalog {
             ),
             fx(TEXTURE to 20, SHARPNESS to 25),
         )
+        // ---- Additional looks & creative effects (Stage 10) -------------------------------
+        add("neon-night", FilterGroup.CINEMATIC,
+            adj(CONTRAST to 22, SATURATION to 18, TEMPERATURE to -12, BLACKS to -12),
+            ColorGrading(wheels = wheels(shadows = Wheel(265, 28, 0), highlights = Wheel(190, 22, 0))),
+            fx(EffectKind.CLARITY to 18, EffectKind.VIGNETTE to -28, EffectKind.GRAIN to 8))
+        add("cyberpunk", FilterGroup.CINEMATIC,
+            adj(CONTRAST to 28, SATURATION to 25, TEMPERATURE to -18, TINT to 12),
+            ColorGrading(wheels = wheels(shadows = Wheel(285, 40, 0), midtones = Wheel(315, 18, 0), highlights = Wheel(185, 38, 0))),
+            fx(EffectKind.CLARITY to 28, EffectKind.DEHAZE to 12, EffectKind.VIGNETTE to -35))
+        add("dreamy", FilterGroup.PORTRAIT,
+            adj(EXPOSURE to 8, CONTRAST to -18, HIGHLIGHTS to -22, SHADOWS to 20, SATURATION to -5),
+            ColorGrading(curves = master(0 to 35, 1000 to 980), wheels = wheels(highlights = Wheel(330, 10, 8))),
+            fx(EffectKind.CLARITY to -30, EffectKind.TEXTURE to -25, EffectKind.GRAIN to 5))
+        add("soft-skin", FilterGroup.PORTRAIT,
+            adj(EXPOSURE to 5, CONTRAST to -8, SHADOWS to 12, TEMPERATURE to 4, VIBRANCE to 5),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 12), Triple(HslBand.RED, HslChannel.SATURATION, -8))),
+            fx(EffectKind.TEXTURE to -35, EffectKind.CLARITY to -18, EffectKind.NOISE_REDUCTION to 18))
+        add("wedding", FilterGroup.PORTRAIT,
+            adj(EXPOSURE to 10, BRIGHTNESS to 5, CONTRAST to -12, HIGHLIGHTS to -15, SHADOWS to 18, TEMPERATURE to 8, SATURATION to -6),
+            ColorGrading(curves = master(0 to 45, 1000 to 990), wheels = wheels(highlights = Wheel(38, 15, 5))),
+            fx(EffectKind.CLARITY to -12, EffectKind.VIGNETTE to -12))
+        add("pastel", FilterGroup.MATTE,
+            adj(CONTRAST to -18, SATURATION to -12, BRIGHTNESS to 8, WHITES to 8, BLACKS to 18),
+            ColorGrading(curves = master(0 to 95, 500 to 520, 1000 to 970), wheels = wheels(highlights = Wheel(320, 12, 8))),
+            fx(EffectKind.GRAIN to 8, EffectKind.CLARITY to -12))
+        add("sunset-glow", FilterGroup.WARM,
+            adj(TEMPERATURE to 28, TINT to 8, SATURATION to 12, EXPOSURE to 5, HIGHLIGHTS to -20),
+            ColorGrading(wheels = wheels(shadows = Wheel(20, 15, 0), highlights = Wheel(28, 38, 8))),
+            fx(EffectKind.VIGNETTE to -18, EffectKind.GRAIN to 8))
+        add("desert", FilterGroup.WARM,
+            adj(TEMPERATURE to 24, TINT to 5, SATURATION to -8, CONTRAST to 12, BLACKS to -8),
+            ColorGrading(hsl = hsl(Triple(HslBand.YELLOW, HslChannel.SATURATION, 18), Triple(HslBand.BLUE, HslChannel.SATURATION, -25)), wheels = wheels(highlights = Wheel(35, 25, 0))),
+            fx(EffectKind.DEHAZE to 10, EffectKind.GRAIN to 10))
+        add("autumn", FilterGroup.WARM,
+            adj(TEMPERATURE to 18, SATURATION to 8, VIBRANCE to 18, CONTRAST to 8),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.SATURATION, 18), Triple(HslBand.YELLOW, HslChannel.HUE, -12), Triple(HslBand.GREEN, HslChannel.SATURATION, -35))),
+            fx(EffectKind.TEXTURE to 12, EffectKind.VIGNETTE to -15))
+        add("aqua", FilterGroup.COOL,
+            adj(TEMPERATURE to -18, TINT to -5, SATURATION to 8, CONTRAST to 8),
+            ColorGrading(hsl = hsl(Triple(HslBand.AQUA, HslChannel.SATURATION, 25), Triple(HslBand.BLUE, HslChannel.SATURATION, 18))),
+            fx(EffectKind.DEHAZE to 18, EffectKind.CLARITY to 12))
+        add("emerald", FilterGroup.LANDSCAPE,
+            adj(TEMPERATURE to -5, SATURATION to 10, VIBRANCE to 22, CONTRAST to 12),
+            ColorGrading(hsl = hsl(Triple(HslBand.GREEN, HslChannel.HUE, -12), Triple(HslBand.GREEN, HslChannel.SATURATION, 28), Triple(HslBand.YELLOW, HslChannel.SATURATION, 10))),
+            fx(EffectKind.TEXTURE to 18, EffectKind.SHARPNESS to 18))
+        add("spring", FilterGroup.LANDSCAPE,
+            adj(EXPOSURE to 8, SATURATION to 6, VIBRANCE to 20, CONTRAST to -5, TEMPERATURE to 5),
+            ColorGrading(hsl = hsl(Triple(HslBand.GREEN, HslChannel.LUMINANCE, 12), Triple(HslBand.YELLOW, HslChannel.SATURATION, 12))),
+            fx(EffectKind.CLARITY to -5, EffectKind.SHARPNESS to 12))
+        add("winter", FilterGroup.COOL,
+            adj(TEMPERATURE to -25, SATURATION to -12, EXPOSURE to 6, HIGHLIGHTS to 10, CONTRAST to 5),
+            ColorGrading(wheels = wheels(shadows = Wheel(210, 18, 0), highlights = Wheel(195, 12, 8))),
+            fx(EffectKind.DEHAZE to 12, EffectKind.CLARITY to 8))
+        add("noir", FilterGroup.BLACK_WHITE,
+            adj(SATURATION to -100, CONTRAST to 28, BLACKS to -22, WHITES to 12, HIGHLIGHTS to -12),
+            ColorGrading(curves = master(0 to 0, 250 to 210, 750 to 800, 1000 to 1000)),
+            fx(EffectKind.CLARITY to 24, EffectKind.VIGNETTE to -38, EffectKind.GRAIN to 18))
+        add("dramatic", FilterGroup.CINEMATIC,
+            adj(EXPOSURE to -5, CONTRAST to 30, HIGHLIGHTS to -30, SHADOWS to -18, BLACKS to -18, SATURATION to -8),
+            ColorGrading(wheels = wheels(shadows = Wheel(215, 20, -5))),
+            fx(EffectKind.CLARITY to 28, EffectKind.DEHAZE to 12, EffectKind.VIGNETTE to -30))
+        add("instant-film", FilterGroup.FILM,
+            adj(CONTRAST to -8, SATURATION to -10, TEMPERATURE to 8, BRIGHTNESS to 4),
+            ColorGrading(curves = master(0 to 75, 1000 to 955), wheels = wheels(highlights = Wheel(42, 12, 0))),
+            fx(EffectKind.GRAIN to 24, EffectKind.VIGNETTE to -12))
+        add("polaroid", FilterGroup.VINTAGE,
+            adj(EXPOSURE to 8, CONTRAST to -15, SATURATION to -18, TEMPERATURE to 12, SHADOWS to 12),
+            ColorGrading(curves = master(0 to 90, 1000 to 940), wheels = wheels(highlights = Wheel(45, 18, 6))),
+            fx(EffectKind.GRAIN to 18, EffectKind.CLARITY to -10))
+        add("retro-80s", FilterGroup.VINTAGE,
+            adj(CONTRAST to 18, SATURATION to 18, TEMPERATURE to 8, TINT to 10),
+            ColorGrading(wheels = wheels(shadows = Wheel(285, 28, 0), highlights = Wheel(35, 24, 0))),
+            fx(EffectKind.GRAIN to 16, EffectKind.VIGNETTE to -20))
+        add("bleach-bypass", FilterGroup.FILM,
+            adj(CONTRAST to 35, SATURATION to -38, HIGHLIGHTS to -18, BLACKS to -18),
+            ColorGrading(curves = master(0 to 0, 300 to 260, 700 to 760, 1000 to 1000)),
+            fx(EffectKind.CLARITY to 32, EffectKind.TEXTURE to 22, EffectKind.GRAIN to 8))
+        add("teal-shadow", FilterGroup.CINEMATIC,
+            adj(CONTRAST to 15, TEMPERATURE to 4, SATURATION to 4),
+            ColorGrading(wheels = wheels(shadows = Wheel(190, 38, -5), highlights = Wheel(35, 18, 4))),
+            fx(EffectKind.VIGNETTE to -20, EffectKind.CLARITY to 12))
+        add("studio", FilterGroup.PROFESSIONAL,
+            adj(EXPOSURE to 5, CONTRAST to 8, HIGHLIGHTS to -18, SHADOWS to 15, WHITES to 6, VIBRANCE to 8),
+            ColorGrading.None,
+            fx(EffectKind.SHARPNESS to 18, EffectKind.NOISE_REDUCTION to 22, EffectKind.CLARITY to 5))
+        add("product-clean", FilterGroup.PROFESSIONAL,
+            adj(EXPOSURE to 8, BRIGHTNESS to 5, CONTRAST to 12, WHITES to 14, BLACKS to -8, SATURATION to 4),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 5))),
+            fx(EffectKind.TEXTURE to 15, EffectKind.SHARPNESS to 28, EffectKind.NOISE_REDUCTION to 12))
+        add("macro-detail", FilterGroup.PROFESSIONAL,
+            adj(CONTRAST to 12, WHITES to 5, BLACKS to -8, SATURATION to 3),
+            ColorGrading.None,
+            fx(EffectKind.TEXTURE to 38, EffectKind.SHARPNESS to 42, EffectKind.CLARITY to 25, EffectKind.NOISE_REDUCTION to 8))
+        add("soft-bloom-look", FilterGroup.PORTRAIT,
+            adj(EXPOSURE to 6, CONTRAST to -14, HIGHLIGHTS to -18, SHADOWS to 15, SATURATION to -4),
+            ColorGrading(curves = master(0 to 45, 1000 to 985), wheels = wheels(highlights = Wheel(330, 12, 8))),
+            fx(EffectKind.CLARITY to -22, EffectKind.TEXTURE to -18, EffectKind.GRAIN to 4))
+        add("film-grain", FilterGroup.FILM,
+            adj(CONTRAST to 8, SATURATION to -5, TEMPERATURE to 4),
+            ColorGrading(curves = master(0 to 35, 1000 to 975)),
+            fx(EffectKind.GRAIN to 42, EffectKind.GRAIN_SIZE to 55, EffectKind.VIGNETTE to -10))
+        add("vignette-focus", FilterGroup.PROFESSIONAL,
+            adj(CONTRAST to 8, SHADOWS to 8),
+            ColorGrading.None,
+            fx(EffectKind.VIGNETTE to -48, EffectKind.VIGNETTE_MIDPOINT to 42, EffectKind.VIGNETTE_FEATHER to 78, EffectKind.CLARITY to 8))
+        add("crisp-detail", FilterGroup.PROFESSIONAL,
+            adj(CONTRAST to 10, WHITES to 5, BLACKS to -5),
+            ColorGrading.None,
+            fx(EffectKind.CLARITY to 24, EffectKind.TEXTURE to 28, EffectKind.SHARPNESS to 35, EffectKind.NOISE_REDUCTION to 10))
     }
 
     private val byId: Map<String, FilterPreset> = all.associateBy { it.id }

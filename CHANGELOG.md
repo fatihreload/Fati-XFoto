@@ -386,3 +386,9 @@ Note: Selective Color and Split Toning are menu shortcuts to the current HSL and
 
 ### Verification status
 - Source-level checks and domain test additions are included. A successful Android Gradle build and device export validation still need to run in GitHub Actions.
+
+## Stage 10 – Additional filters and creative effect looks
+
+- Added 27 non-destructive filter presets: Neon Night, Cyberpunk, Dreamy, Soft Skin, Wedding, Pastel, Sunset Glow, Desert, Autumn, Aqua, Emerald, Spring, Winter, Noir, Dramatic, Instant Film, Polaroid, Retro 80s, Bleach Bypass, Teal Shadow, Studio, Product Clean, Macro Detail, Soft Bloom Look, Film Grain, Vignette Focus, and Crisp Detail.
+- Presets use the existing adjustment, HSL, curve, color-wheel, clarity, texture, dehaze, sharpness, noise-reduction, vignette, and grain processing pipeline; filter strength remains adjustable and edits remain non-destructive.
+- Added Indonesian display labels for every new preset.
