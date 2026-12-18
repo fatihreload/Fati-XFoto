@@ -65,6 +65,7 @@
     <string name="export_custom">Kustom</string>
     <string name="export_width">Lebar (px)</string>
     <string name="export_height">Tinggi (px)</string>
+    <string name="export_preset_no_upscale">Foto ini lebih kecil dari %1$d px, jadi pilihan ini tidak memperbesarnya. Pilih Kustom untuk memperbesar ke ukuran tertentu.</string>
     <string name="export_custom_limit">256–12000 px per sisi, maksimal 80 megapiksel.</string>
     <string name="export_png_note">PNG disimpan tanpa penurunan kualitas (lossless).</string>
     <string name="export_webp_note">WebP memberi ukuran file lebih kecil dengan kontrol kualitas.</string>

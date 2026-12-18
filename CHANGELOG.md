@@ -1,5 +1,10 @@
 # Changelog
 
+## Export dialog — result size
+
+- Fixed the custom **Lebar / Tinggi** fields that could not be edited: a number being typed (for example "204" or empty while retyping "2048") was rejected as invalid, so the field never changed. The fields now keep what is typed, apply the size as soon as it is valid (256–12000 px, at most 80 megapixels) and turn red while the typed value is not the one in use.
+- The 2048 px and 4096 px choices still never enlarge a photo (unchanged, covered by tests). When the photo is smaller than the chosen size, the dialog now says so and points to **Kustom**, which makes the picture exactly the size typed.
+
 ## AI Photo Lab — two choices for a finished result
 
 - When an AI result is ready, the panel now offers **Ganti foto utama** and **Tambahkan sebagai layer** side by side, above the preview.

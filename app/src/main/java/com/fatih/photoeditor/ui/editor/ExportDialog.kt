@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -110,6 +113,11 @@ private fun ExportOptions(
     onSettingsChange: (ExportSettings) -> Unit,
 ) {
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    // What is typed in the custom size fields. It is kept apart from the settings because a number being typed
+    // is often not valid yet (clearing "2048" passes through "204" and ""), and a field that refuses those
+    // steps cannot be edited at all. The settings only take a value once it is valid.
+    var widthText by rememberSaveable { mutableStateOf(settings.customWidth.toString()) }
+    var heightText by rememberSaveable { mutableStateOf(settings.customHeight.toString()) }
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -178,26 +186,31 @@ private fun ExportOptions(
         if (settings.resolution == ExportResolution.CUSTOM) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = settings.customWidth.toString(),
+                    value = widthText,
                     onValueChange = { value ->
-                        val parsed = value.filter(Char::isDigit).take(5).toIntOrNull()
+                        widthText = value.filter(Char::isDigit).take(5)
+                        val parsed = widthText.toIntOrNull()
                         if (parsed != null && parsed in ExportSettings.MIN_CUSTOM_EDGE..ExportSettings.MAX_CUSTOM_EDGE &&
                             parsed.toLong() * settings.customHeight <= ExportSettings.MAX_CUSTOM_PIXELS
                         ) onSettingsChange(settings.copy(customWidth = parsed))
                     },
+                    // Red while what is typed is not the size that will be used.
+                    isError = widthText.toIntOrNull() != settings.customWidth,
                     label = { Text(stringResource(R.string.export_width)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
-                    value = settings.customHeight.toString(),
+                    value = heightText,
                     onValueChange = { value ->
-                        val parsed = value.filter(Char::isDigit).take(5).toIntOrNull()
+                        heightText = value.filter(Char::isDigit).take(5)
+                        val parsed = heightText.toIntOrNull()
                         if (parsed != null && parsed in ExportSettings.MIN_CUSTOM_EDGE..ExportSettings.MAX_CUSTOM_EDGE &&
                             parsed.toLong() * settings.customWidth <= ExportSettings.MAX_CUSTOM_PIXELS
                         ) onSettingsChange(settings.copy(customHeight = parsed))
                     },
+                    isError = heightText.toIntOrNull() != settings.customHeight,
                     label = { Text(stringResource(R.string.export_height)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
@@ -212,6 +225,19 @@ private fun ExportOptions(
             Text(
                 text = stringResource(R.string.export_resolution_reduced),
                 color = MaterialTheme.colorScheme.error,
+            )
+        }
+        // The presets only make a picture smaller; say so instead of silently leaving the size as it is.
+        val presetEdge = when (settings.resolution) {
+            ExportResolution.LARGE_4096 -> 4096
+            ExportResolution.STANDARD_2048 -> 2048
+            else -> null
+        }
+        if (presetEdge != null && !size.reducedForMemory && maxOf(size.width, size.height) < presetEdge) {
+            Text(
+                text = stringResource(R.string.export_preset_no_upscale, presetEdge),
+                color = secondary,
+                style = MaterialTheme.typography.bodySmall,
             )
         }
         Text(
