@@ -10,10 +10,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.fatih.photoeditor.PhotoEditorApp
+import com.fatih.photoeditor.data.BasePhotoStore
 import com.fatih.photoeditor.data.EditSessionStore
 import com.fatih.photoeditor.data.LayerAssetStore
 import com.fatih.photoeditor.data.LayerImportResult
 import com.fatih.photoeditor.domain.editor.EditAction
+import com.fatih.photoeditor.domain.editor.BasePhotoSwap
 import com.fatih.photoeditor.domain.editor.EditorDocument
 import com.fatih.photoeditor.domain.export.ExportSettings
 import com.fatih.photoeditor.data.LutImportResult
@@ -59,6 +61,7 @@ import com.fatih.photoeditor.export.ExportStep
 import com.fatih.photoeditor.export.ImageExporter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -151,22 +154,24 @@ sealed interface ExportUiState {
 }
 
 class EditorViewModel(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val decoder: PhotoDecoder,
     private val exporter: ImageExporter,
     private val sessions: EditSessionStore,
     private val luts: LutStore,
     private val layerAssets: LayerAssetStore,
+    private val basePhotos: BasePhotoStore,
     memory: DeviceMemory,
 ) : ViewModel() {
 
     // Navigation normally hands the argument over already decoded. If a version of the
     // library ever delivers it still percent-encoded ("content%3A%2F%2F..."), decode it
     // here instead of failing to open every photo.
-    private val uriText: String = checkNotNull(savedStateHandle.get<String>(URI_ARGUMENT)).let {
+    // Not final: "Ganti foto utama" of the AI Photo Lab points the editor at the AI picture (see replaceBasePhoto).
+    private var uriText: String = checkNotNull(savedStateHandle.get<String>(URI_ARGUMENT)).let {
         if ("://" in it) it else Uri.decode(it)
     }
-    private val uri: Uri = Uri.parse(uriText)
+    private var uri: Uri = Uri.parse(uriText)
 
     private val _state = MutableStateFlow<EditorUiState>(EditorUiState.Loading)
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
@@ -340,20 +345,20 @@ class EditorViewModel(
             if (layers.shown.isNotEmpty() || request.overlay != null) {
                 // The layers go onto the retouched photo first, then every colour edit and effect runs on the result.
                 val result = layersPreview.render(source, layers, spec, quality, request.overlay)
-                publish(result.bitmap, warning = false, lutMissing = spec.lutMissing, missingLayers = result.missing)
+                publish(result.bitmap, warning = false, lutMissing = spec.lutMissing, missingLayers = result.missing, base = ready.preview)
                 return
             }
             if (spec.isIdentity) {
-                publish(source, warning = false, lutMissing = spec.lutMissing)
+                publish(source, warning = false, lutMissing = spec.lutMissing, base = ready.preview)
                 return
             }
-            publish(adjusterFor(source).render(spec, quality), warning = false, lutMissing = spec.lutMissing)
+            publish(adjusterFor(source).render(spec, quality), warning = false, lutMissing = spec.lutMissing, base = ready.preview)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
             // Show the untouched picture and say so; the export is unaffected.
             layersPreview.clear()
-            publish(ready.preview, warning = true, lutMissing = false)
+            publish(ready.preview, warning = true, lutMissing = false, base = ready.preview)
         }
     }
 
@@ -383,14 +388,21 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Shows [bitmap]. A render that was started for another photo (the main photo was replaced while it ran)
+     * passes that photo as [base] and is dropped, so it can never paint over the new photo.
+     */
     private fun publish(
         bitmap: Bitmap,
         warning: Boolean,
         lutMissing: Boolean,
         missingLayers: Set<String> = emptySet(),
+        base: Bitmap? = null,
     ) {
+        var applied = false
         _state.update { current ->
-            if (current is EditorUiState.Ready) {
+            if (current is EditorUiState.Ready && (base == null || current.preview === base)) {
+                applied = true
                 current.copy(
                     display = bitmap,
                     displayVersion = current.displayVersion + 1,
@@ -402,6 +414,7 @@ class EditorViewModel(
                 current
             }
         }
+        if (!applied) return
         // No suspension point between the render and here: a cancelled render never gets
         // this far, so the adjuster only ever hears about what the screen really shows.
         adjuster?.markShown(bitmap)
@@ -578,20 +591,94 @@ class EditorViewModel(
         }
     }
 
-    /** Adds a generated AI image as a normal editable layer without modifying the original photo. */
-    fun addLayerFromBitmap(bitmap: Bitmap) {
-        val ready = _state.value as? EditorUiState.Ready ?: return
-        if (!ready.document.state.layers.canAddLayer) { _layerMessage.value = LayerMessage.TOO_MANY_LAYERS; return }
+    /**
+     * Adds a generated AI image as a normal editable layer without modifying the original photo.
+     * [onDone] says whether the layer was added, so the caller keeps the picture when it was not.
+     */
+    fun addLayerFromBitmap(bitmap: Bitmap, onDone: (Boolean) -> Unit = {}) {
+        val ready = _state.value as? EditorUiState.Ready
+        if (ready == null) { onDone(false); return }
+        if (!ready.document.state.layers.canAddLayer) { _layerMessage.value = LayerMessage.TOO_MANY_LAYERS; onDone(false); return }
         viewModelScope.launch {
             _layerBusy.value = true
+            var added = false
             try {
                 when (val result = layerAssets.importBitmap(bitmap)) {
-                    is LayerImportResult.Imported -> addLayer(result.source)
+                    is LayerImportResult.Imported -> { addLayer(result.source); added = true }
                     LayerImportResult.OutOfMemory -> _layerMessage.value = LayerMessage.OUT_OF_MEMORY
                     else -> _layerMessage.value = LayerMessage.UNREADABLE
                 }
             } finally { _layerBusy.value = false }
+            onDone(added)
         }
+    }
+
+    /**
+     * Makes an AI picture the new main photo. The picture is stored as its own file and opened like a photo
+     * from the phone, so the editor, the saved edit and the export all use it; the original photo and its
+     * saved edit are left as they were. The edits the picture already contains are dropped and the rest is
+     * kept (see [BasePhotoSwap]); the undo history starts again. [onDone] says whether it worked.
+     */
+    fun replaceBasePhoto(bitmap: Bitmap, onDone: (Boolean) -> Unit) {
+        val ready = _state.value as? EditorUiState.Ready
+        if (ready == null || _layerBusy.value) { onDone(false); return }
+        viewModelScope.launch {
+            _layerBusy.value = true
+            val done = try {
+                swapBasePhoto(ready, bitmap)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: OutOfMemoryError) {
+                false
+            } catch (_: Exception) {
+                false
+            } finally {
+                _layerBusy.value = false
+            }
+            onDone(done)
+        }
+    }
+
+    private suspend fun swapBasePhoto(ready: EditorUiState.Ready, bitmap: Bitmap): Boolean {
+        val carried = BasePhotoSwap.carriedState(ready.document.state)
+        val newUri = withContext(Dispatchers.IO) { basePhotos.save(bitmap, ready.info.displayName) }
+        val photo = try {
+            decoder.loadPreview(newUri)
+        } catch (error: Throwable) {
+            withContext(NonCancellable + Dispatchers.IO) { basePhotos.delete(newUri) }
+            throw error
+        }
+        val newText = newUri.toString()
+        // Saved first, so the edit that is open (and what the home screen lists) points at the new photo.
+        withContext(Dispatchers.IO) {
+            if (carried.isOriginal) sessions.remove(newText)
+            else sessions.save(EditSession(newText, photo.info.displayName, carried, System.currentTimeMillis()))
+        }
+        // The state may have changed while the picture was being stored; the old photo is only left once the new one is ready.
+        if (_state.value !is EditorUiState.Ready) {
+            withContext(NonCancellable + Dispatchers.IO) { basePhotos.delete(newUri); sessions.remove(newText) }
+            return false
+        }
+        uri = newUri
+        uriText = newText
+        // Survives the app being closed in the background: the editor reopens the new photo, not the old one.
+        savedStateHandle[URI_ARGUMENT] = newText
+
+        adjuster = null
+        adjusterSource = null
+        layersPreview.clear()
+        layerThumbnails.clear()
+        _selectedLayer.value = null
+        _maskView.value = false
+        renderRequests.value = null
+        retouchPreview = RetouchPreview(photo.preview)
+        _state.value = EditorUiState.Ready(
+            preview = photo.preview,
+            info = photo.info,
+            document = EditorDocument.open(photo.info.width, photo.info.height, carried.takeUnless { it.isOriginal }),
+        )
+        thumbnailRequests.value = ThumbnailRequest(carried.orientation, carried.crop)
+        return true
     }
 
     /** A new layer that is a copy of the photo as edited so far (retouching included), for working on a part of it. */
@@ -864,6 +951,7 @@ class EditorViewModel(
                     sessions = app.container.sessionStore,
                     luts = app.container.lutStore,
                     layerAssets = app.container.layerAssets,
+                    basePhotos = app.container.basePhotos,
                     memory = app.container.deviceMemory,
                 )
             }

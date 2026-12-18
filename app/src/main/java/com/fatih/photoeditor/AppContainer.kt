@@ -1,6 +1,7 @@
 package com.fatih.photoeditor
 
 import android.content.Context
+import com.fatih.photoeditor.data.BasePhotoStore
 import com.fatih.photoeditor.data.EditSessionStore
 import com.fatih.photoeditor.data.LayerAssetStore
 import com.fatih.photoeditor.data.LutStore
@@ -17,6 +18,7 @@ class AppContainer(context: Context) {
     val photoDecoder = PhotoDecoder(context, deviceMemory)
     val lutStore = LutStore(context)
     val layerAssets = LayerAssetStore(context)
+    val basePhotos = BasePhotoStore(context)
     val imageExporter = ImageExporter(context, photoDecoder, deviceMemory, lutStore, LayerExporter(layerAssets))
     val collageExporter = CollageExporter(photoDecoder, imageExporter)
     val mediaRepository = MediaRepository(context)
@@ -29,5 +31,7 @@ class AppContainer(context: Context) {
     fun cleanUpLayerPictures() {
         val keep = sessionStore.recent().flatMap { it.state.layers.assetIds }.toSet()
         layerAssets.collectGarbage(keep)
+        // Photos that replaced a main photo stay while a saved edit still points at them.
+        basePhotos.collectGarbage(sessionStore.recent().map { it.uri }.toSet())
     }
 }

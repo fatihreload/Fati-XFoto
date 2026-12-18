@@ -1,5 +1,14 @@
 # Changelog
 
+## AI Photo Lab — two choices for a finished result
+
+- When an AI result is ready, the panel now offers **Ganti foto utama** and **Tambahkan sebagai layer** side by side, above the preview.
+- **Ganti foto utama** makes the AI picture the main photo: it is stored as a PNG in app-private storage and opened like any photo, so preview, saved edit and export all use it. The original photo and its own saved edit are untouched.
+- Edits the AI picture already contains (retouch, layers, adjustments, grading, filter, effects) are dropped; text/stickers/frames stay, and turn/crop stay unless an effect had already baked them in. Undo history starts again.
+- Both actions report success; on failure the AI result stays in the panel so it is not lost. After success the result is cleared, so it cannot be applied twice.
+- A render that was running for the old photo can no longer paint over the new one.
+- Replacement photos are cleaned up at app start once no saved edit uses them (and they are older than 7 days).
+
 ## Fati-X Foto — Sticker expansion
 
 - Added 20 scalable vector stickers across Food, Celebration, Travel, Social, and Love categories.
