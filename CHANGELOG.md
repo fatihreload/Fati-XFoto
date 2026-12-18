@@ -1,5 +1,13 @@
 # Changelog
 
+## Effect section — creative effects beside Filter
+
+- Tab **Detail & Effects** now has a new section **Effect**, placed right after **Filter** (Filter · Effect · Detail · Vignette · Grain). The section is marked with a dot when any of its effects is on.
+- Six new sliders: **Glow** (bloom on bright areas), **Blur tepi** (blur towards the edges, sharp middle), **RGB split** (red and blue shift apart towards the edges), **Fade (matte)** (lifted blacks), **Duotone** and **Warna duotone** (hue, 0-359°).
+- Non-destructive like the other effects: one undo step per drag, kept in the saved edit, applied identically in preview and export, and placed relative to the crop frame for every turn and mirror.
+- Saved edits from earlier versions (10 effect values) still open; the new effects stay off. Edits saved with this version hold 16 values, so an older app version cannot open them.
+- Blur and glow use whole-number sums, so a band of rows gets the same result whatever the band size or core count. New tests cover this, the saved format, each effect, and preview = export for all orientations.
+
 ## Export dialog — result size
 
 - Fixed the custom **Lebar / Tinggi** fields that could not be edited: a number being typed (for example "204" or empty while retyping "2048") was rejected as invalid, so the field never changed. The fields now keep what is typed, apply the size as soon as it is valid (256–12000 px, at most 80 megapixels) and turn red while the typed value is not the one in use.

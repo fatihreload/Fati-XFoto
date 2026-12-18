@@ -14,7 +14,7 @@ class EffectsTest {
         val none = Effects.None
         for (kind in EffectKind.entries) assertEquals(kind.default, none[kind])
         assertTrue(none.isNone)
-        assertEquals(10, EffectKind.entries.size)
+        assertEquals(16, EffectKind.entries.size)
     }
 
     @Test
@@ -50,6 +50,51 @@ class EffectsTest {
         assertNull(Effects.fromValues(List(10) { 500 }))
         assertNull(Effects.fromValues(listOf(1, 2, 3)))
         assertEquals(Effects.None, Effects.fromValues(EffectKind.entries.map { it.default }))
+    }
+
+    @Test
+    fun theCreativeEffectsCountAsEffectsButTheirHueAloneDoesNot() {
+        for (kind in listOf(EffectKind.GLOW, EffectKind.BLUR, EffectKind.RGB_SPLIT, EffectKind.FADE, EffectKind.DUOTONE)) {
+            assertFalse("$kind", Effects.None.with(kind, 1).isNone)
+        }
+        assertTrue(Effects.None.with(EffectKind.DUOTONE_HUE, 10).isNone)
+        assertEquals(210, Effects.None[EffectKind.DUOTONE_HUE])
+    }
+
+    @Test
+    fun savesWithOnlyTheFirstTenSlidersStillLoadWithTheCreativeEffectsOff() {
+        val old = listOf(5, 0, 0, 0, 0, -30, 50, 50, 8, 30)
+        val loaded = Effects.fromValues(old)
+        assertEquals(5, loaded?.get(EffectKind.CLARITY))
+        assertEquals(-30, loaded?.get(EffectKind.VIGNETTE))
+        assertEquals(8, loaded?.get(EffectKind.GRAIN))
+        for (kind in listOf(EffectKind.GLOW, EffectKind.BLUR, EffectKind.RGB_SPLIT, EffectKind.FADE, EffectKind.DUOTONE)) {
+            assertEquals(0, loaded?.get(kind))
+        }
+        assertEquals(210, loaded?.get(EffectKind.DUOTONE_HUE))
+        // The first ten are still checked, and any other length is still refused.
+        assertNull(Effects.fromValues(List(10) { 500 }))
+        assertNull(Effects.fromValues(List(12) { 0 }))
+        assertNull(Effects.fromValues(List(17) { 0 }))
+    }
+
+    @Test
+    fun theDuotoneHueIsAdoptedFromAFilterOnlyWhenThePersonHasNoDuotone() {
+        val filter = Effects.None.with(EffectKind.DUOTONE, 40).with(EffectKind.DUOTONE_HUE, 30)
+        assertEquals(30, (Effects.None + filter)[EffectKind.DUOTONE_HUE])
+        val own = Effects.None.with(EffectKind.DUOTONE, 20).with(EffectKind.DUOTONE_HUE, 280)
+        val both = own + filter
+        assertEquals(280, both[EffectKind.DUOTONE_HUE])
+        assertEquals(60, both[EffectKind.DUOTONE])
+    }
+
+    @Test
+    fun scalingScalesTheCreativeAmountsAndKeepsTheHue() {
+        val e = Effects.None.with(EffectKind.GLOW, 80).with(EffectKind.DUOTONE, 60).with(EffectKind.DUOTONE_HUE, 120)
+        val half = e.scaled(50)
+        assertEquals(40, half[EffectKind.GLOW])
+        assertEquals(30, half[EffectKind.DUOTONE])
+        assertEquals(120, half[EffectKind.DUOTONE_HUE])
     }
 
     @Test

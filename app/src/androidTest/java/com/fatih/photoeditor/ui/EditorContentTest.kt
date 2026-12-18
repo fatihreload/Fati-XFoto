@@ -674,6 +674,30 @@ class EditorContentTest {
     }
 
     @Test
+    fun theEffectSectionSitsBesideFilterAndHasItsSixSliders() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Filter").assertExists()
+        rule.onNodeWithText("Effect").performClick()
+        for (name in listOf("Glow", "Blur tepi", "RGB split", "Fade (matte)", "Duotone", "Warna duotone")) {
+            rule.onNodeWithContentDescription(name).assertExists()
+        }
+        rule.onNodeWithText("Atur ulang bagian ini").assertIsNotEnabled()
+    }
+
+    @Test
+    fun draggingAnEffectSliderIsOneUndoStepAndMarksTheSection() {
+        showPortrait()
+        openEffects()
+        rule.onNodeWithText("Effect").performClick()
+        rule.onNodeWithContentDescription("Glow").performTouchInput { swipeRight() }
+        assertTrue("glow ${effects()[EffectKind.GLOW]}", effects()[EffectKind.GLOW] > 50)
+        rule.onNodeWithText("Effect •").assertExists()
+        rule.onNodeWithContentDescription("Undo").performClick()
+        assertEquals(0, effects()[EffectKind.GLOW])
+    }
+
+    @Test
     fun sharpnessAndNoiseReductionStartAtZeroAndGoUp() {
         showPortrait()
         openEffects()

@@ -163,6 +163,7 @@
     <!-- Stage 4: filters and effects -->
     <string name="tab_effects">Detail &amp; Effects</string>
     <string name="fx_section_filter">Filter</string>
+    <string name="fx_section_effect">Effect</string>
     <string name="fx_section_detail">Detail</string>
     <string name="fx_section_vignette">Vignette</string>
     <string name="fx_section_grain">Grain</string>
@@ -182,6 +183,13 @@
     <string name="fx_grain_amount_description">Jumlah grain</string>
     <string name="fx_grain_size_description">Ukuran grain</string>
     <string name="fx_vignette_hint">Nilai negatif menggelapkan tepi foto, nilai positif menerangkannya.</string>
+    <string name="fx_glow">Glow</string>
+    <string name="fx_blur">Blur tepi</string>
+    <string name="fx_rgb_split">RGB split</string>
+    <string name="fx_fade">Fade (matte)</string>
+    <string name="fx_duotone">Duotone</string>
+    <string name="fx_duotone_hue">Warna duotone</string>
+    <string name="fx_effect_hint">Glow membuat bagian terang berpendar. Blur tepi menjaga tengah foto tetap tajam. RGB split menggeser merah dan biru ke arah tepi. Warna duotone hanya berlaku saat Duotone di atas 0.</string>
     <string name="filter_none">Tanpa filter</string>
     <string name="filter_strength">Intensitas filter</string>
     <string name="filter_note">Gambar kecil memperlihatkan filter pada foto tanpa edit lain. Filter dipasang di atas edit Anda.</string>

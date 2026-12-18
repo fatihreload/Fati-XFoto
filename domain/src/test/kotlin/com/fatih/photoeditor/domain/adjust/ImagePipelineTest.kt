@@ -2,6 +2,7 @@ package com.fatih.photoeditor.domain.adjust
 
 import com.fatih.photoeditor.domain.geometry.Affine
 import com.fatih.photoeditor.domain.geometry.FrameInfo
+import com.fatih.photoeditor.domain.geometry.PixelRect
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.model.AdjustmentKind
 import com.fatih.photoeditor.domain.model.Adjustments
@@ -404,5 +405,180 @@ class ImagePipelineTest {
         val both = pipeline(fx(EffectKind.SHARPNESS to 30, EffectKind.NOISE_REDUCTION to 30), 100, 100).halo
         assertTrue(sharp >= 1)
         assertTrue(both > sharp)
+    }
+
+    // ---- creative effects (the "Effect" section) ------------------------------------------------------
+
+    private val creative = fx(
+        EffectKind.GLOW to 70,
+        EffectKind.BLUR to 80,
+        EffectKind.RGB_SPLIT to 90,
+        EffectKind.FADE to 30,
+        EffectKind.DUOTONE to 50,
+        EffectKind.DUOTONE_HUE to 40,
+    )
+
+    @Test
+    fun creativeEffectsGiveTheSameResultInAnyBand() {
+        val width = 29
+        val height = 83
+        val source = TestImages.scene(width, height).also { p ->
+            val noise = TestImages.noisyGray(width, height, 0, 12)
+            for (i in p.indices) {
+                val n = TestImages.red(noise[i]) - 6
+                p[i] = TestImages.argb(
+                    (TestImages.red(p[i]) + n).coerceIn(0, 255),
+                    (TestImages.green(p[i]) + n).coerceIn(0, 255),
+                    (TestImages.blue(p[i]) + n).coerceIn(0, 255),
+                )
+            }
+        }
+        val everything = creative.with(EffectKind.NOISE_REDUCTION, 40).with(EffectKind.SHARPNESS, 40).with(EffectKind.GRAIN, 30)
+        val color = PixelPipeline(Adjustments(exposure = 10, saturation = 10))
+        // The picture is small but stands for a large one (long side 4000), so the radii are at their largest;
+        // once upright, once turned a quarter and mirrored, so a shift along the frame is a shift across the rows.
+        val upright = FrameInfo.identity(4000, 3000)
+        val turned = FrameInfo(Affine(0f, -1f, 3000f, 1f, 0f, 0f), 4000, 3000, PixelRect(0, 0, width, height))
+        val mirrored = FrameInfo(Affine(0f, 1f, 0f, -1f, 0f, 4000f), 3000, 4000, PixelRect(0, 0, width, height))
+        for ((name, frame) in listOf("upright" to upright, "turned" to turned, "mirrored" to mirrored)) {
+            val pipeline = ImagePipeline(color, everything, frame, width)
+            assertTrue("$name needs neighbours", pipeline.halo > 20)
+            val whole = pipeline.processAll(source.copyOf(), height)
+            for (bandRows in listOf(1, 4, 9, 33, 83)) {
+                assertArrayEquals("$name, band of $bandRows rows", whole, banded(pipeline, source, width, height, bandRows))
+            }
+        }
+    }
+
+    @Test
+    fun theHaloStaysSmallEnoughForTheBandsOfTheRenderer() {
+        // The renderer cuts bands of at most 64 rows and needs a halo that fits in one.
+        val huge = ImagePipeline(PixelPipeline(), creative.with(EffectKind.NOISE_REDUCTION, 100), FrameInfo.identity(12000, 9000), 12000)
+        assertTrue("halo ${huge.halo}", huge.halo in 1..64)
+    }
+
+    @Test
+    fun onlyTheEffectsThatLookAtNeighboursNeedAHalo() {
+        assertEquals(0, pipeline(fx(EffectKind.FADE to 50, EffectKind.DUOTONE to 50), 100, 100).halo)
+        for (kind in listOf(EffectKind.GLOW, EffectKind.BLUR, EffectKind.RGB_SPLIT)) {
+            assertTrue("$kind", pipeline(fx(kind to 50), 100, 100).halo >= 1)
+        }
+    }
+
+    @Test
+    fun creativeShapeSlidersWithoutAnAmountChangeNothing() {
+        val source = TestImages.scene(30, 20)
+        assertArrayEquals(source, run(fx(EffectKind.DUOTONE_HUE to 10), source, 30))
+    }
+
+    @Test
+    fun fadeLiftsTheBlacksAndKeepsTheWhites() {
+        val source = intArrayOf(TestImages.argb(0, 0, 0), TestImages.argb(255, 255, 255), TestImages.argb(128, 128, 128))
+        val out = run(fx(EffectKind.FADE to 100), source, 3)
+        assertEquals(56, TestImages.red(out[0]))
+        assertEquals(255, TestImages.red(out[1]))
+        val mid = TestImages.red(out[2])
+        assertTrue("mid $mid", mid > 128)
+        val half = run(fx(EffectKind.FADE to 50), source, 3)
+        assertTrue(TestImages.red(half[0]) in 20..40)
+    }
+
+    @Test
+    fun duotoneTurnsShadowsAndHighlightsIntoTwoTones() {
+        val source = intArrayOf(TestImages.argb(0, 0, 0), TestImages.argb(255, 255, 255))
+        val red = run(fx(EffectKind.DUOTONE to 100, EffectKind.DUOTONE_HUE to 0), source, 2)
+        // Shadows take the hue itself (red), highlights its light neighbour: neither is neutral any more.
+        assertTrue(TestImages.red(red[0]) > TestImages.green(red[0]) + 20)
+        assertTrue(TestImages.luma(red[1]) > TestImages.luma(red[0]) + 100)
+        assertTrue(TestImages.red(red[1]) != TestImages.blue(red[1]))
+        val blue = run(fx(EffectKind.DUOTONE to 100, EffectKind.DUOTONE_HUE to 220), source, 2)
+        assertTrue(TestImages.blue(blue[0]) > TestImages.red(blue[0]) + 20)
+        // Half the amount stays between the picture and the full effect.
+        val half = run(fx(EffectKind.DUOTONE to 50, EffectKind.DUOTONE_HUE to 0), source, 2)
+        assertTrue(TestImages.red(half[0]) in 1 until TestImages.red(red[0]))
+    }
+
+    @Test
+    fun glowOnlyBloomsTheBrightParts() {
+        val dark = TestImages.gray(20, 20, 30)
+        assertArrayEquals(dark, run(fx(EffectKind.GLOW to 100), dark, 20))
+        val bright = TestImages.gray(20, 20, 230)
+        val glowing = run(fx(EffectKind.GLOW to 100), bright, 20)
+        assertTrue(TestImages.red(glowing[10 * 20 + 10]) > 240)
+        val weaker = run(fx(EffectKind.GLOW to 30), bright, 20)
+        assertTrue(TestImages.red(weaker[10 * 20 + 10]) in 231 until TestImages.red(glowing[10 * 20 + 10]))
+    }
+
+    @Test
+    fun theEdgeBlurLeavesTheMiddleSharpAndSoftensTheEdges() {
+        val width = 80
+        val height = 80
+        val source = TestImages.random(width, height).map { it or (0xFF shl 24) }.toIntArray()
+        val out = run(fx(EffectKind.BLUR to 100), source, width)
+        // Near the middle nothing moves at all.
+        for (y in 36..44) for (x in 36..44) assertEquals("($x,$y)", source[y * width + x], out[y * width + x])
+        // In a corner the speckle is smoothed away.
+        fun corner(pixels: IntArray) = IntArray(100) { pixels[(it / 10) * width + it % 10] }
+        assertTrue(TestImages.stdDev(corner(out)) < TestImages.stdDev(corner(source)) * 0.6)
+    }
+
+    @Test
+    fun anEvenAmountOfBlurDoesNotShiftTheBrightnessOfFlatAreas() {
+        val flat = TestImages.gray(60, 60, 140)
+        assertArrayEquals(flat, run(fx(EffectKind.BLUR to 100), flat, 60))
+    }
+
+    @Test
+    fun rgbSplitFringesTheEdgesAndLeavesTheMiddleAlone() {
+        val width = 100
+        val height = 20
+        // A white bar on black, near the right edge of the frame.
+        val source = IntArray(width * height) { i -> if (i % width in 80..84) TestImages.argb(255, 255, 255) else TestImages.argb(0, 0, 0) }
+        val out = run(fx(EffectKind.RGB_SPLIT to 100), source, width)
+        val row = 10 * width
+        // Left of the bar, red reaches in from the bar; right of it, blue does. Green never moves.
+        assertTrue(TestImages.red(out[row + 79]) > 100 && TestImages.blue(out[row + 79]) == 0)
+        assertTrue(TestImages.blue(out[row + 85]) > 100 && TestImages.red(out[row + 85]) == 0)
+        for (x in 0 until width) assertEquals(TestImages.green(source[row + x]), TestImages.green(out[row + x]))
+        // The exact middle of the frame has no shift.
+        val grey = TestImages.scene(width, height)
+        val middle = run(fx(EffectKind.RGB_SPLIT to 100), grey, width)
+        assertEquals(grey[row + 50], middle[row + 50])
+    }
+
+    @Test
+    fun theSplitAndTheBlurFollowTheCropFrameForEveryOrientation() {
+        val width = 120
+        val height = 90
+        val source = TestImages.scene(width, height)
+        val effects = fx(EffectKind.RGB_SPLIT to 100, EffectKind.BLUR to 100)
+        val crop = CropRect(0.1f, 0.15f, 0.85f, 0.9f)
+        for (turns in 0..3) for (mirrored in listOf(false, true)) {
+            val state = EditState(Orientation(turns, mirrored), crop)
+            val plan = RenderGeometry.plan(width, height, state)
+            val preview = RenderSpec(PixelPipeline(), effects, state.orientation, state.crop)
+                .forWholePhoto(width, height)
+                .processAll(source.copyOf(), height)
+            val finished = RenderSpec(PixelPipeline(), effects, state.orientation, state.crop)
+                .forFinishedPicture(plan.outputWidth, plan.outputHeight)
+                .processAll(turned(source, width, height, plan.transform, plan.outputWidth, plan.outputHeight), plan.outputHeight)
+            val previewTurned = turned(preview, width, height, plan.transform, plan.outputWidth, plan.outputHeight)
+
+            // Edges of the picture may differ by a pixel of shift, so judge how many pixels differ at all.
+            val far = finished.indices.count { abs(TestImages.luma(finished[it]) - TestImages.luma(previewTurned[it])) > 12 }
+            assertTrue("turns=$turns mirrored=$mirrored: $far of ${finished.size} pixels differ", far < finished.size / 50)
+        }
+    }
+
+    @Test
+    fun theHslColoursAreRight() {
+        fun near(expected: FloatArray, actual: FloatArray) {
+            for (i in 0..2) assertEquals(expected[i].toDouble(), actual[i].toDouble(), 0.01)
+        }
+        near(floatArrayOf(1f, 0f, 0f), hslToRgb(0f, 1f, 0.5f))
+        near(floatArrayOf(0f, 1f, 0f), hslToRgb(120f, 1f, 0.5f))
+        near(floatArrayOf(0f, 0f, 1f), hslToRgb(240f, 1f, 0.5f))
+        near(floatArrayOf(0.5f, 0.5f, 0.5f), hslToRgb(77f, 0f, 0.5f))
+        near(hslToRgb(10f, 0.6f, 0.4f), hslToRgb(370f, 0.6f, 0.4f))
     }
 }

@@ -51,7 +51,7 @@ import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.engine.FilterThumbnails
 
-enum class EffectsSection { FILTER, DETAIL, VIGNETTE, GRAIN }
+enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN }
 
 /** Which section of the Effects tab is open; kept across rotation. */
 class EffectsSelection internal constructor(private val sectionState: MutableIntState) {
@@ -72,6 +72,14 @@ private val DETAIL_KINDS = listOf(
 private val VIGNETTE_KINDS = listOf(EffectKind.VIGNETTE, EffectKind.VIGNETTE_MIDPOINT, EffectKind.VIGNETTE_FEATHER)
 private val GRAIN_KINDS = listOf(EffectKind.GRAIN, EffectKind.GRAIN_SIZE)
 
+/** The creative effects; the hue only shapes the duotone, so it comes right after it. */
+private val EFFECT_KINDS = listOf(
+    EffectKind.GLOW, EffectKind.BLUR, EffectKind.RGB_SPLIT, EffectKind.FADE, EffectKind.DUOTONE, EffectKind.DUOTONE_HUE,
+)
+
+/** Only these count as "an effect is on"; the hue alone changes nothing. */
+private val EFFECT_AMOUNTS = EFFECT_KINDS - EffectKind.DUOTONE_HUE
+
 /** Width of a filter card in the portrait strip. */
 private val CARD_WIDTH = 76.dp
 
@@ -79,7 +87,7 @@ private val CARD_WIDTH = 76.dp
 private const val LANDSCAPE_COLUMNS = 3
 
 /**
- * The Effects tab: filters, then detail, vignette and grain. Portrait: at most [maxHeight] tall
+ * The Effects tab: filters, creative effects, then detail, vignette and grain. Portrait: at most [maxHeight] tall
  * and scrolling inside, so it never takes the photo's space. Landscape: fills the side panel.
  *
  * @param effects what the sliders show (a value being dragged included)
@@ -104,6 +112,7 @@ fun EffectsPanel(
             label = { section ->
                 val edited = when (section) {
                     EffectsSection.FILTER -> filter != null
+                    EffectsSection.EFFECT -> EFFECT_AMOUNTS.any { effects[it] != 0 }
                     EffectsSection.DETAIL -> DETAIL_KINDS.any { effects[it] != it.default }
                     EffectsSection.VIGNETTE -> effects[EffectKind.VIGNETTE] != 0
                     EffectsSection.GRAIN -> effects[EffectKind.GRAIN] != 0
@@ -115,6 +124,8 @@ fun EffectsPanel(
         Spacer(Modifier.size(4.dp))
         when (selection.section) {
             EffectsSection.FILTER -> FilterSection(filter, thumbnails, onAction, landscape)
+            EffectsSection.EFFECT ->
+                EffectSliders(effects, EFFECT_KINDS, hint = stringResource(R.string.fx_effect_hint), onAction = onAction)
             EffectsSection.DETAIL -> EffectSliders(effects, DETAIL_KINDS, hint = null, onAction = onAction)
             EffectsSection.VIGNETTE ->
                 EffectSliders(effects, VIGNETTE_KINDS, hint = stringResource(R.string.fx_vignette_hint), onAction = onAction)
@@ -265,7 +276,11 @@ private fun EffectSliders(
                 value = value,
                 min = kind.min,
                 max = kind.max,
-                valueText = if (kind.min < 0) signed(value) else value.toString(),
+                valueText = when {
+                    kind == EffectKind.DUOTONE_HUE -> "$value°"
+                    kind.min < 0 -> signed(value)
+                    else -> value.toString()
+                },
                 // Only sliders that are centred on zero snap to it.
                 snapToZero = kind.min < 0,
                 onLive = { onAction(EditAction.EffectLive(kind, it)) },
@@ -285,6 +300,7 @@ private fun EffectSliders(
 private fun EffectsSection.label(): String = stringResource(
     when (this) {
         EffectsSection.FILTER -> R.string.fx_section_filter
+        EffectsSection.EFFECT -> R.string.fx_section_effect
         EffectsSection.DETAIL -> R.string.fx_section_detail
         EffectsSection.VIGNETTE -> R.string.fx_section_vignette
         EffectsSection.GRAIN -> R.string.fx_section_grain
@@ -304,6 +320,12 @@ private fun EffectKind.label(): String = stringResource(
         EffectKind.VIGNETTE_FEATHER -> R.string.fx_vignette_feather
         EffectKind.GRAIN -> R.string.fx_grain_amount
         EffectKind.GRAIN_SIZE -> R.string.fx_grain_size
+        EffectKind.GLOW -> R.string.fx_glow
+        EffectKind.BLUR -> R.string.fx_blur
+        EffectKind.RGB_SPLIT -> R.string.fx_rgb_split
+        EffectKind.FADE -> R.string.fx_fade
+        EffectKind.DUOTONE -> R.string.fx_duotone
+        EffectKind.DUOTONE_HUE -> R.string.fx_duotone_hue
     },
 )
 
@@ -321,6 +343,12 @@ private fun EffectKind.description(): String = stringResource(
         EffectKind.VIGNETTE_FEATHER -> R.string.fx_vignette_feather_description
         EffectKind.GRAIN -> R.string.fx_grain_amount_description
         EffectKind.GRAIN_SIZE -> R.string.fx_grain_size_description
+        EffectKind.GLOW -> R.string.fx_glow
+        EffectKind.BLUR -> R.string.fx_blur
+        EffectKind.RGB_SPLIT -> R.string.fx_rgb_split
+        EffectKind.FADE -> R.string.fx_fade
+        EffectKind.DUOTONE -> R.string.fx_duotone
+        EffectKind.DUOTONE_HUE -> R.string.fx_duotone_hue
     },
 )
 

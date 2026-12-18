@@ -4,6 +4,7 @@ import com.fatih.photoeditor.domain.geometry.FrameInfo
 import com.fatih.photoeditor.domain.model.EffectKind
 import com.fatih.photoeditor.domain.model.Effects
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
@@ -16,7 +17,7 @@ import kotlin.math.sqrt
  * Stage 4 effects, in this order per pixel:
  *
  * noise reduction -> colour edits (adjustments, grading, filter) -> texture / sharpness / clarity
- * -> dehaze -> vignette -> grain.
+ * -> dehaze -> creative effects (RGB split, edge blur, glow, duotone, fade) -> vignette -> grain.
  *
  * Effects that look at neighbouring pixels need rows above and below the ones being computed, so
  * the picture is processed in bands: [processBand] takes a band together with [halo] extra rows on
@@ -42,6 +43,11 @@ class ImagePipeline(
     private val dehaze = effects[EffectKind.DEHAZE]
     private val vignette = effects[EffectKind.VIGNETTE]
     private val grain = effects[EffectKind.GRAIN]
+    private val glow = effects[EffectKind.GLOW]
+    private val blur = effects[EffectKind.BLUR]
+    private val rgbSplit = effects[EffectKind.RGB_SPLIT]
+    private val fade = effects[EffectKind.FADE]
+    private val duotone = effects[EffectKind.DUOTONE]
 
     // Radii grow with the size of the finished picture, so a preview and an export look alike.
     private val longSide = frame.longSide.toFloat()
@@ -49,8 +55,26 @@ class ImagePipeline(
     private val sharpRadius = if (sharpness > 0) (longSide * SHARP_RADIUS).roundToInt().coerceIn(1, 3) else 0
     private val textureRadius = if (texture != 0) (longSide * TEXTURE_RADIUS).roundToInt().coerceIn(2, 6) else 0
 
+    // A blur is two box passes of the same radius, so it reaches twice as far as one pass.
+    private val blurPass = if (blur > 0) (longSide * BLUR_PASS * blur / 100f).roundToInt().coerceIn(1, MAX_BLUR_PASS) else 0
+    private val glowPass = if (glow > 0) (longSide * GLOW_PASS).roundToInt().coerceIn(1, MAX_GLOW_PASS) else 0
+
+    // RGB split: the red and blue channels slide away from the centre of the frame, up to splitMax pixels.
+    private val splitMax = if (rgbSplit > 0) (longSide * SPLIT_REACH * rgbSplit / 100f).coerceIn(1f, MAX_SPLIT) else 0f
+    private val frameCx = frame.frameWidth / 2f
+    private val frameCy = frame.frameHeight / 2f
+    private val splitK = splitMax / max(1f, 0.5f * sqrt(frameCx * frameCx * 4f + frameCy * frameCy * 4f))
+
+    // The shift is worked out in the finished picture; this turns it into a shift in this bitmap.
+    private val det = frame.affine.scaleX * frame.affine.scaleY - frame.affine.skewX * frame.affine.skewY
+    private val invA = if (det != 0f) frame.affine.scaleY / det else 1f
+    private val invB = if (det != 0f) -frame.affine.skewX / det else 0f
+    private val invC = if (det != 0f) -frame.affine.skewY / det else 0f
+    private val invD = if (det != 0f) frame.affine.scaleX / det else 1f
+    private val splitReach = if (splitMax > 0f) ceil(splitMax * (abs(invC) + abs(invD))).toInt() + 1 else 0
+
     /** Rows needed above and below a band so that the band can be computed on its own. */
-    val halo: Int = noiseRadius + max(sharpRadius, textureRadius)
+    val halo: Int = noiseRadius + maxOf(sharpRadius, textureRadius, 2 * blurPass, 2 * glowPass, splitReach)
 
     /** Whether any effect (not just colour edits) is on. */
     val hasEffects: Boolean = !effects.isNone
@@ -73,6 +97,15 @@ class ImagePipeline(
     private val vignetteEnd = vignetteStart + 0.1f + 0.9f * effects[EffectKind.VIGNETTE_FEATHER] / 100f
     private val grainAmount = grain / 100f * GRAIN_GAIN
     private val grainCell = max(1f, longSide * (0.0005f + 0.0035f * effects[EffectKind.GRAIN_SIZE] / 100f))
+    private val glowAmount = glow / 100f * GLOW_GAIN
+    private val fadeLift = fade / 100f * FADE_LIFT
+    private val duotoneAmount = duotone / 100f
+    private val duoHue = effects[EffectKind.DUOTONE_HUE].toFloat()
+    private val duoShadow = hslToRgb(duoHue, 0.6f, 0.12f)
+    private val duoLight = hslToRgb(duoHue + DUOTONE_SPREAD, 0.5f, 0.86f)
+
+    /** Whether a pixel needs to know where it sits in the finished picture. */
+    private val needsPosition = vignette != 0 || grain > 0 || blurPass > 0 || splitMax > 0f
 
     /** Working memory of one thread; reused from band to band. */
     class Scratch {
@@ -82,6 +115,12 @@ class ImagePipeline(
         internal var blurTexture = FloatArray(0)
         internal var tmp = FloatArray(0)
         internal var column = FloatArray(0)
+        internal var blurred = IntArray(0)
+        internal var glowed = IntArray(0)
+        internal var channelA = IntArray(0)
+        internal var channelB = IntArray(0)
+        internal var channelSums = IntArray(0)
+        internal var columnSums = IntArray(0)
     }
 
     /**
@@ -124,6 +163,14 @@ class ImagePipeline(
         color.process(current, 0, count)
 
         if (needsLuma) prepareDetail(current, rows, scratch)
+        if (blurPass > 0) {
+            if (scratch.blurred.size < count) scratch.blurred = IntArray(count)
+            blurPixels(current, scratch.blurred, rows, blurPass, scratch)
+        }
+        if (glowPass > 0) {
+            if (scratch.glowed.size < count) scratch.glowed = IntArray(count)
+            blurPixels(current, scratch.glowed, rows, glowPass, scratch)
+        }
         val air = analysis?.airlight ?: AnalysisBuilder.DEFAULT_AIRLIGHT
         val matrix = frame.affine
 
@@ -167,11 +214,66 @@ class ImagePipeline(
                     b = b.coerceIn(0f, 1f) * (1f - veil) + air[2] * veil
                 }
 
-                if (vignette != 0 || grain > 0) {
+                var fx = 0f
+                var fy = 0f
+                if (needsPosition) {
                     val px = x + 0.5f
                     val py = y + 0.5f
-                    val fx = matrix.mapX(px, py)
-                    val fy = matrix.mapY(px, py)
+                    fx = matrix.mapX(px, py)
+                    fy = matrix.mapY(px, py)
+                }
+
+                if (splitMax > 0f) {
+                    val shiftX = ((fx - frameCx) * splitK).coerceIn(-splitMax, splitMax)
+                    val shiftY = ((fy - frameCy) * splitK).coerceIn(-splitMax, splitMax)
+                    val ox = (invA * shiftX + invB * shiftY).roundToInt()
+                    val oy = (invC * shiftX + invD * shiftY).roundToInt()
+                    val red = current[(bufferRow + oy).coerceIn(0, rows - 1) * width + (x + ox).coerceIn(0, width - 1)]
+                    val blue = current[(bufferRow - oy).coerceIn(0, rows - 1) * width + (x - ox).coerceIn(0, width - 1)]
+                    // Only the shift is added, so sharpening and the like are kept.
+                    r += (((red shr 16) and 0xFF) - ((p shr 16) and 0xFF)) * INV_255
+                    b += ((blue and 0xFF) - (p and 0xFF)) * INV_255
+                }
+
+                if (blurPass > 0) {
+                    val nx = (fx / frame.frameWidth - 0.5f) * 2f
+                    val ny = (fy / frame.frameHeight - 0.5f) * 2f
+                    val w = smoothstep(BLUR_START, BLUR_END, sqrt(nx * nx + ny * ny) * HALF_SQRT2)
+                    if (w > 0f) {
+                        val q = scratch.blurred[index]
+                        r += (((q shr 16) and 0xFF) * INV_255 - r) * w
+                        g += (((q shr 8) and 0xFF) * INV_255 - g) * w
+                        b += ((q and 0xFF) * INV_255 - b) * w
+                    }
+                }
+
+                if (glowPass > 0) {
+                    val q = scratch.glowed[index]
+                    val gr = ((q shr 16) and 0xFF) * INV_255
+                    val gg = ((q shr 8) and 0xFF) * INV_255
+                    val gb = (q and 0xFF) * INV_255
+                    // Only the bright parts bloom, then the light is added on top (screen).
+                    val bright = smoothstep(GLOW_START, 1f, LUMA_R * gr + LUMA_G * gg + LUMA_B * gb)
+                    val k = glowAmount * bright
+                    r = 1f - (1f - r.coerceIn(0f, 1f)) * (1f - gr * k)
+                    g = 1f - (1f - g.coerceIn(0f, 1f)) * (1f - gg * k)
+                    b = 1f - (1f - b.coerceIn(0f, 1f)) * (1f - gb * k)
+                }
+
+                if (duotone > 0) {
+                    val l = (LUMA_R * r + LUMA_G * g + LUMA_B * b).coerceIn(0f, 1f)
+                    r += (duoShadow[0] + (duoLight[0] - duoShadow[0]) * l - r) * duotoneAmount
+                    g += (duoShadow[1] + (duoLight[1] - duoShadow[1]) * l - g) * duotoneAmount
+                    b += (duoShadow[2] + (duoLight[2] - duoShadow[2]) * l - b) * duotoneAmount
+                }
+
+                if (fade > 0) {
+                    r = r.coerceIn(0f, 1f) * (1f - fadeLift) + fadeLift
+                    g = g.coerceIn(0f, 1f) * (1f - fadeLift) + fadeLift
+                    b = b.coerceIn(0f, 1f) * (1f - fadeLift) + fadeLift
+                }
+
+                if (vignette != 0 || grain > 0) {
                     if (vignette != 0) {
                         val nx = (fx / frame.frameWidth - 0.5f) * 2f
                         val ny = (fy / frame.frameHeight - 0.5f) * 2f
@@ -257,6 +359,66 @@ class ImagePipeline(
     private fun noiseWeightTable(amount: Int): FloatArray {
         val sigma = 3f + 0.37f * amount
         return FloatArray(256) { exp(-(it * it) / (2f * sigma * sigma)) }
+    }
+
+    // ---- blur (edge blur and glow) --------------------------------------------------------------
+
+    /**
+     * Blurs [rows] rows of [src] into [dst]: per colour channel, two box passes of radius [pass].
+     * Whole numbers are added up and divided once per pass, so a pixel gets the same value in
+     * every band that holds its neighbours, whatever the order the rows were visited in.
+     */
+    private fun blurPixels(src: IntArray, dst: IntArray, rows: Int, pass: Int, scratch: Scratch) {
+        val count = rows * width
+        if (scratch.channelA.size < count) {
+            scratch.channelA = IntArray(count)
+            scratch.channelB = IntArray(count)
+            scratch.channelSums = IntArray(count)
+        }
+        if (scratch.columnSums.size < width) scratch.columnSums = IntArray(width)
+        val a = scratch.channelA
+        val b = scratch.channelB
+        for (shift in intArrayOf(16, 8, 0)) {
+            for (i in 0 until count) a[i] = (src[i] ushr shift) and 0xFF
+            boxMean(a, b, scratch, rows, pass)
+            boxMean(b, a, scratch, rows, pass)
+            if (shift == 16) {
+                for (i in 0 until count) dst[i] = ALPHA_MASK or (a[i] shl 16)
+            } else {
+                for (i in 0 until count) dst[i] = dst[i] or (a[i] shl shift)
+            }
+        }
+    }
+
+    /** Mean of the (2r+1) x (2r+1) square around each value of [src], edges repeated; written to [dst]. */
+    private fun boxMean(src: IntArray, dst: IntArray, scratch: Scratch, rows: Int, r: Int) {
+        val sums = scratch.channelSums
+        val column = scratch.columnSums
+        val area = (2 * r + 1) * (2 * r + 1)
+        val half = area / 2
+        for (y in 0 until rows) {
+            val o = y * width
+            var sum = 0
+            for (k in -r..r) sum += src[o + k.coerceIn(0, width - 1)]
+            for (x in 0 until width) {
+                sums[o + x] = sum
+                sum += src[o + min(x + r + 1, width - 1)] - src[o + max(x - r, 0)]
+            }
+        }
+        java.util.Arrays.fill(column, 0, width, 0)
+        for (k in -r..r) {
+            val o = k.coerceIn(0, rows - 1) * width
+            for (x in 0 until width) column[x] += sums[o + x]
+        }
+        for (y in 0 until rows) {
+            val o = y * width
+            val enter = min(y + r + 1, rows - 1) * width
+            val leave = max(y - r, 0) * width
+            for (x in 0 until width) {
+                dst[o + x] = (column[x] + half) / area
+                column[x] += sums[enter + x] - sums[leave + x]
+            }
+        }
     }
 
     // ---- detail ---------------------------------------------------------------------------------
@@ -370,5 +532,36 @@ class ImagePipeline(
 
         /** Smooth noise has a smaller spread than raw random values; this brings it back up. */
         const val NOISE_NORMALISE = 1.5f
+
+        // Creative effects. Radii are fractions of the long side, so a preview and an export look alike.
+        const val BLUR_PASS = 0.005f
+        const val MAX_BLUR_PASS = 20
+        const val BLUR_START = 0.3f
+        const val BLUR_END = 1.0f
+        const val GLOW_PASS = 0.004f
+        const val MAX_GLOW_PASS = 16
+        const val GLOW_START = 0.45f
+        const val GLOW_GAIN = 0.9f
+        const val SPLIT_REACH = 0.006f
+        const val MAX_SPLIT = 40f
+        const val FADE_LIFT = 0.22f
+        const val DUOTONE_SPREAD = 40f
     }
+}
+
+/** Red, green and blue (0..1) of a colour given as hue in degrees, saturation and lightness. */
+internal fun hslToRgb(hue: Float, saturation: Float, lightness: Float): FloatArray {
+    val h = ((hue % 360f) + 360f) % 360f / 60f
+    val c = (1f - abs(2f * lightness - 1f)) * saturation
+    val x = c * (1f - abs(h % 2f - 1f))
+    val m = lightness - c / 2f
+    val (r, g, b) = when (h.toInt()) {
+        0 -> Triple(c, x, 0f)
+        1 -> Triple(x, c, 0f)
+        2 -> Triple(0f, c, x)
+        3 -> Triple(0f, x, c)
+        4 -> Triple(x, 0f, c)
+        else -> Triple(c, 0f, x)
+    }
+    return floatArrayOf(r + m, g + m, b + m)
 }

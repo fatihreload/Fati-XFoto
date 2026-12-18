@@ -40,6 +40,32 @@ class EffectsCodecTest {
     }
 
     @Test
+    fun theCreativeEffectsSurviveSavingAndLoading() {
+        val state = EditState(
+            effects = Effects.None
+                .with(EffectKind.GLOW, 35)
+                .with(EffectKind.BLUR, 20)
+                .with(EffectKind.RGB_SPLIT, 55)
+                .with(EffectKind.FADE, 40)
+                .with(EffectKind.DUOTONE, 70)
+                .with(EffectKind.DUOTONE_HUE, 300),
+        )
+        assertEquals(state, EditStateCodec.decode(EditStateCodec.encode(state)))
+    }
+
+    @Test
+    fun aSaveFromBeforeTheCreativeEffectsStillOpens() {
+        // Ten slider values, as every earlier version wrote them.
+        val p = parts()
+        p[13] = "20,0,0,60,0,-45,20,50,25,80"
+        val state = EditStateCodec.decode(p.joinToString(";"))
+        assertEquals(20, state?.effects?.get(EffectKind.CLARITY))
+        assertEquals(25, state?.effects?.get(EffectKind.GRAIN))
+        assertEquals(0, state?.effects?.get(EffectKind.GLOW))
+        assertEquals(0, state?.effects?.get(EffectKind.DUOTONE))
+    }
+
+    @Test
     fun aFilterWithoutEffectsAndEffectsWithoutAFilterBothRoundTrip() {
         val onlyFilter = EditState(filter = FilterSelection("bw", 100))
         val onlyEffects = EditState(effects = Effects.None.with(EffectKind.DEHAZE, 40))

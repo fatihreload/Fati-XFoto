@@ -23,6 +23,26 @@ enum class EffectKind(val min: Int, val max: Int, val default: Int) {
     VIGNETTE_FEATHER(0, 100, 50),
     GRAIN(0, 100, 0),
     GRAIN_SIZE(0, 100, 30),
+
+    // Creative effects (the "Effect" section). Appended after the first ten: the order is the saved format.
+
+    /** Soft bloom around the bright parts. */
+    GLOW(0, 100, 0),
+
+    /** Blurs the picture towards its edges and keeps the middle sharp. */
+    BLUR(0, 100, 0),
+
+    /** Shifts red and blue in opposite directions, more so towards the edges (lens colour fringing). */
+    RGB_SPLIT(0, 100, 0),
+
+    /** Lifts the blacks for a faded, matte look. */
+    FADE(0, 100, 0),
+
+    /** Paints the shadows in a dark tone of one hue and the highlights in a light tone of a neighbouring hue. */
+    DUOTONE(0, 100, 0),
+
+    /** The hue of the duotone, in degrees; only used while [DUOTONE] is above zero. */
+    DUOTONE_HUE(0, 359, 210),
 }
 
 /**
@@ -68,6 +88,9 @@ data class Effects(val values: List<Int> = EffectKind.entries.map { it.default }
         if (this[EffectKind.GRAIN] == 0 && other[EffectKind.GRAIN] != 0) {
             result = result.with(EffectKind.GRAIN_SIZE, other[EffectKind.GRAIN_SIZE])
         }
+        if (this[EffectKind.DUOTONE] == 0 && other[EffectKind.DUOTONE] != 0) {
+            result = result.with(EffectKind.DUOTONE_HUE, other[EffectKind.DUOTONE_HUE])
+        }
         return result
     }
 
@@ -82,6 +105,9 @@ data class Effects(val values: List<Int> = EffectKind.entries.map { it.default }
         val SIZE = EffectKind.entries.size
         val None = Effects()
 
+        /** How many sliders saves of the first versions hold; the creative effects came after. */
+        private const val CLASSIC_SIZE = 10
+
         /** The sliders whose zero means "off". */
         val AMOUNTS = listOf(
             EffectKind.CLARITY,
@@ -91,15 +117,22 @@ data class Effects(val values: List<Int> = EffectKind.entries.map { it.default }
             EffectKind.NOISE_REDUCTION,
             EffectKind.VIGNETTE,
             EffectKind.GRAIN,
+            EffectKind.GLOW,
+            EffectKind.BLUR,
+            EffectKind.RGB_SPLIT,
+            EffectKind.FADE,
+            EffectKind.DUOTONE,
         )
 
-        /** Builds effects from saved numbers, or null when they do not fit. */
-        fun fromValues(values: List<Int>): Effects? =
-            if (values.size == SIZE && EffectKind.entries.all { values[it.ordinal] in it.min..it.max }) {
-                Effects(values)
-            } else {
-                null
-            }
+        /**
+         * Builds effects from saved numbers, or null when they do not fit. A save from before the
+         * creative effects holds only [CLASSIC_SIZE] numbers; the effects it lacks stay off.
+         */
+        fun fromValues(values: List<Int>): Effects? {
+            if (values.size != SIZE && values.size != CLASSIC_SIZE) return null
+            val full = EffectKind.entries.map { kind -> values.getOrElse(kind.ordinal) { kind.default } }
+            return if (EffectKind.entries.all { full[it.ordinal] in it.min..it.max }) Effects(full) else null
+        }
 
         internal fun scale(value: Int, strength: Int): Int =
             Math.round(value * strength.coerceIn(0, 100) / 100f)
