@@ -38,6 +38,7 @@ fun AiPanel(source: Bitmap, landscape: Boolean, onApply: (Bitmap) -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showCostConfirm by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(AiOperation.BACKGROUND_REMOVE) }
 
     Column(
@@ -62,15 +63,17 @@ fun AiPanel(source: Bitmap, landscape: Boolean, onApply: (Bitmap) -> Unit) {
             placeholder = { Text("Contoh: ganti latar menjadi studio abu-abu") },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(enabled = !busy && (selected == AiOperation.OFFLINE_CUTOUT || settings.endpoint.isNotBlank()), onClick = {
-                val input = source
-                busy = true; result = null; message = null
-                scope.launch {
-                    try { result = provider.process(input, selected, prompt, settings) }
-                    catch (cancelled: CancellationException) { throw cancelled }
-                    catch (error: Exception) { message = error.message ?: "Proses AI gagal." }
-                    finally { busy = false }
-                }
+            Button(enabled = !busy && (selected == AiOperation.OFFLINE_CUTOUT || (settings.endpoint.isNotBlank() && settings.apiKey.isNotBlank())), onClick = {
+                if (selected == AiOperation.OFFLINE_CUTOUT) {
+                    val input = source
+                    busy = true; result = null; message = null
+                    scope.launch {
+                        try { result = provider.process(input, selected, prompt, settings) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (error: Exception) { message = error.message ?: "Proses AI gagal." }
+                        finally { busy = false }
+                    }
+                } else showCostConfirm = true
             }) { Text(if (busy) "Memproses…" else "Jalankan AI") }
             result?.let { OutlinedButton(onClick = { onApply(it) }) { Text("Tambahkan sebagai layer") } }
         }
@@ -82,8 +85,31 @@ fun AiPanel(source: Bitmap, landscape: Boolean, onApply: (Bitmap) -> Unit) {
         }
         message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (selected == AiOperation.OFFLINE_CUTOUT) Text("Offline: segmentasi subjek manusia menggunakan model ML Kit. Hasil terbaik untuk foto dengan satu orang yang terlihat jelas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else Text("Online: kirim gambar ke endpoint pilihan Anda. Kontrak request/response dijelaskan di docs/stage8.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Text("Online: foto dikirim ke Cloudflare untuk diproses. Operasi online meminta konfirmasi biaya sebelum dijalankan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+
+    if (showCostConfirm) AlertDialog(
+        onDismissRequest = { showCostConfirm = false },
+        title = { Text("Konfirmasi penggunaan AI online") },
+        text = {
+            Text(if (selected == AiOperation.BACKGROUND_REMOVE)
+                "Penghapusan latar online memakai Bria RMBG 3.0 dengan biaya sekitar US$0,018 per gambar. Fitur hanya berjalan jika admin sudah mengaktifkan batas harian di Worker. Offline Background Removal tetap gratis."
+            else
+                "Foto akan dikirim ke Cloudflare Workers AI. Pemakaian memakai alokasi gratis 10.000 Neurons per hari. Jika akun menggunakan Workers Paid dan alokasi terlampaui, pemakaian tambahan dapat ditagih. Lanjutkan hanya jika Anda menyetujui ketentuan ini.")
+        },
+        confirmButton = { TextButton(onClick = {
+            showCostConfirm = false
+            val input = source
+            busy = true; result = null; message = null
+            scope.launch {
+                try { result = provider.process(input, selected, prompt, settings) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) { message = error.message ?: "Proses AI gagal." }
+                finally { busy = false }
+            }
+        }) { Text("Setuju dan jalankan") } },
+        dismissButton = { TextButton(onClick = { showCostConfirm = false }) { Text("Batal") } },
+    )
 
     if (showSettings) AlertDialog(
         onDismissRequest = { showSettings = false },
@@ -92,7 +118,7 @@ fun AiPanel(source: Bitmap, landscape: Boolean, onApply: (Bitmap) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(endpoint, { endpoint = it }, label = { Text("Endpoint URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(apiKey, { apiKey = it }, label = { Text("API Key / Bearer token") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                Text("Gunakan HTTPS. Kunci disimpan terenkripsi dengan Android Keystore. Endpoint harus menerima JSON berisi operation, prompt, image (base64 JPEG).", style = MaterialTheme.typography.bodySmall)
+                Text("Endpoint default sudah diisi. Masukkan API_TOKEN yang sama dengan secret Worker. Token disimpan terenkripsi dengan Android Keystore. Jangan membagikan token.", style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(onClick = {

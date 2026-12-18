@@ -19,7 +19,7 @@ import java.nio.ByteOrder
 import android.util.Base64
 
 /** User-configurable provider settings. The API token is stored using Android Keystore-backed encryption. */
-data class AiSettings(val endpoint: String = "", val apiKey: String = "")
+data class AiSettings(val endpoint: String = "https://ai-photo-lab-api.alfatih120114.workers.dev/api/photo", val apiKey: String = "")
 
 class AiSettingsStore(private val context: Context) {
     private fun preferences() = EncryptedSharedPreferences.create(
@@ -29,7 +29,7 @@ class AiSettingsStore(private val context: Context) {
     )
     fun read(): AiSettings = try {
         val prefs = preferences()
-        AiSettings(prefs.getString("endpoint", "").orEmpty(), prefs.getString("key", "").orEmpty())
+        AiSettings(prefs.getString("endpoint", AiSettings().endpoint).orEmpty(), prefs.getString("key", "").orEmpty())
     } catch (_: Exception) { AiSettings() }
     fun save(settings: AiSettings): Boolean = try {
         preferences().edit().putString("endpoint", settings.endpoint.trim()).putString("key", settings.apiKey.trim()).commit()
@@ -46,7 +46,8 @@ class AiProvider(private val context: Context) {
     suspend fun process(bitmap: Bitmap, operation: AiOperation, prompt: String, settings: AiSettings): Bitmap = withContext(Dispatchers.IO) {
         require(bitmap.width > 0 && bitmap.height > 0)
         if (operation == AiOperation.OFFLINE_CUTOUT) return@withContext removeBackgroundOffline(bitmap)
-        require(settings.endpoint.startsWith("https://")) { "Masukkan endpoint API HTTPS yang valid." }
+        require(settings.endpoint.startsWith("https://") && settings.endpoint.endsWith("/api/photo")) { "Gunakan endpoint HTTPS AI Photo Lab yang berakhir dengan /api/photo." }
+        require(settings.apiKey.isNotBlank()) { "Masukkan API Token Worker pada API SETTINGS." }
         val connection = (URL(settings.endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; connectTimeout = 20_000; readTimeout = 120_000; doOutput = true
             setRequestProperty("Accept", "image/png,image/jpeg,application/json")
@@ -54,7 +55,8 @@ class AiProvider(private val context: Context) {
             setRequestProperty("Content-Type", "application/json")
         }
         try {
-            val uploadScale = minOf(1f, 2048f / maxOf(bitmap.width, bitmap.height))
+            val maxUploadSide = if (operation == AiOperation.BACKGROUND_REMOVE) 2048f else 500f
+            val uploadScale = minOf(1f, maxUploadSide / maxOf(bitmap.width, bitmap.height))
             val uploadBitmap = if (uploadScale < 1f) Bitmap.createScaledBitmap(
                 bitmap, (bitmap.width * uploadScale).toInt().coerceAtLeast(1),
                 (bitmap.height * uploadScale).toInt().coerceAtLeast(1), true,
