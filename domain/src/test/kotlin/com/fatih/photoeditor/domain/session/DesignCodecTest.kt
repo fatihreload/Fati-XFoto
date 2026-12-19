@@ -82,7 +82,7 @@ class DesignCodecTest {
     fun aDesignAgainstTheLimitsIsRefused() {
         val tooMany = (1..Design.MAX_OBJECTS + 1).joinToString("~") { "T^E$it^0.5,0.5,0.1,0.0,100^sans,0,0,c^FFFFFF^-^-^-^x" }
         val parts = EditStateCodec.encode(EditState.Original).split(';').toMutableList()
-        parts[0] = "v7"
+        parts[0] = "v8"
         parts[17] = "${Design.MAX_OBJECTS + 5}~-~-~-~$tooMany"
         assertNull(EditStateCodec.decode(parts.joinToString(";")))
     }

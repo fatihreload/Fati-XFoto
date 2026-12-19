@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,16 +54,19 @@ import com.fatih.photoeditor.domain.filter.FilterPreset
 import com.fatih.photoeditor.domain.model.EffectKind
 import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.model.FilterSelection
+import com.fatih.photoeditor.domain.model.Overlay
+import com.fatih.photoeditor.domain.model.OverlayKind
 import com.fatih.photoeditor.engine.FilterThumbnails
+import kotlin.random.Random
 
-enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET }
+enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET, OVERLAY }
 
 /** What the Filter tab holds: the filters, nothing else. */
 val FILTER_TAB_SECTIONS = listOf(EffectsSection.FILTER)
 
-/** What the Effect tab holds: ready-made effects, the creative effects, then detail, vignette and grain. */
+/** What the Effect tab holds: overlays (snow, rain and so on), ready-made effects, the creative effects, then detail, vignette and grain. */
 val EFFECTS_TAB_SECTIONS = listOf(
-    EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
+    EffectsSection.OVERLAY, EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
 )
 
 /** Which section of the Effect tab is open; kept across rotation. */
@@ -105,6 +109,7 @@ private const val LANDSCAPE_COLUMNS = 3
  * @param effects what the sliders show (a value being dragged included)
  * @param filter the chosen filter with the strength being dragged, or null
  * @param thumbnails small pictures of every filter; null while they are made, then cards show names only
+ * @param overlay the overlay with the amount being dragged
  * @param sections the sections this tab shows; a chip row appears only when there are several
  */
 @Composable
@@ -117,6 +122,7 @@ fun EffectsPanel(
     landscape: Boolean,
     maxHeight: Dp,
     sections: List<EffectsSection> = EffectsSection.entries,
+    overlay: Overlay = Overlay.None,
 ) {
     val sizing = if (landscape) Modifier.fillMaxSize() else Modifier.heightIn(max = maxHeight)
     val current = if (selection.section in sections) selection.section else sections.first()
@@ -132,6 +138,7 @@ fun EffectsPanel(
                     EffectsSection.VIGNETTE -> effects[EffectKind.VIGNETTE] != 0
                     EffectsSection.GRAIN -> effects[EffectKind.GRAIN] != 0
                     EffectsSection.PRESET -> EffectPresetCatalog.all.any { it.effects == effects }
+                    EffectsSection.OVERLAY -> !overlay.isNone
                 }
                 if (edited) "${section.label()} •" else section.label()
             },
@@ -147,6 +154,7 @@ fun EffectsPanel(
                 EffectSliders(effects, VIGNETTE_KINDS, hint = stringResource(R.string.fx_vignette_hint), onAction = onAction)
             EffectsSection.GRAIN -> EffectSliders(effects, GRAIN_KINDS, hint = null, onAction = onAction)
             EffectsSection.PRESET -> PresetSection(effects, onAction, landscape)
+            EffectsSection.OVERLAY -> OverlaySection(overlay, onAction, landscape)
         }
     }
 }
@@ -377,6 +385,7 @@ private fun PresetCard(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
@@ -400,7 +409,10 @@ private fun PresetCard(
                     border = if (selected) BorderStroke(2.dp, colors.primary) else BorderStroke(0.dp, colors.background),
                     shape = shape,
                 ),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) Text(text = icon, style = MaterialTheme.typography.headlineSmall)
+        }
         Text(
             text = name,
             style = MaterialTheme.typography.labelSmall,
@@ -411,6 +423,99 @@ private fun PresetCard(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+// ---- Overlays: snow, rain and so on ----------------------------------------------------------
+
+private class OverlayLook(val icon: String, val name: Int, val from: Color, val to: Color)
+
+private val OVERLAY_LOOKS: Map<OverlayKind, OverlayLook> = mapOf(
+    OverlayKind.SNOW to OverlayLook("❄️", R.string.fxo_snow, Color(0xFF1E3A5F), Color(0xFF8EB8E6)),
+    OverlayKind.BLIZZARD to OverlayLook("🌨️", R.string.fxo_blizzard, Color(0xFF2B3A4A), Color(0xFFB8C6D6)),
+    OverlayKind.RAIN to OverlayLook("🌧️", R.string.fxo_rain, Color(0xFF1F2F40), Color(0xFF5E7C99)),
+    OverlayKind.STORM to OverlayLook("⛈️", R.string.fxo_storm, Color(0xFF12181F), Color(0xFF45566B)),
+    OverlayKind.FIREFLIES to OverlayLook("🌌", R.string.fxo_fireflies, Color(0xFF0B1F14), Color(0xFF5E7F2E)),
+    OverlayKind.SPARKLE to OverlayLook("✨", R.string.fxo_sparkle, Color(0xFF2A2140), Color(0xFFB79CD9)),
+    OverlayKind.BOKEH to OverlayLook("🔮", R.string.fxo_bokeh, Color(0xFF3A2A1A), Color(0xFFE0B070)),
+    OverlayKind.HEARTS to OverlayLook("💗", R.string.fxo_hearts, Color(0xFF5A1A30), Color(0xFFF08FAE)),
+    OverlayKind.CONFETTI to OverlayLook("🎉", R.string.fxo_confetti, Color(0xFF2A1A4A), Color(0xFFFF8F6B)),
+    OverlayKind.PETALS to OverlayLook("🌸", R.string.fxo_petals, Color(0xFF5A2A3A), Color(0xFFFFC1D6)),
+    OverlayKind.LEAVES to OverlayLook("🍂", R.string.fxo_leaves, Color(0xFF4A2A10), Color(0xFFE08A30)),
+    OverlayKind.BUBBLES to OverlayLook("💭", R.string.fxo_bubbles, Color(0xFF123A4A), Color(0xFF7FD0E8)),
+    OverlayKind.DUST to OverlayLook("🌟", R.string.fxo_dust, Color(0xFF3A2E10), Color(0xFFE8C860)),
+    OverlayKind.FOG to OverlayLook("🌫️", R.string.fxo_fog, Color(0xFF4A5560), Color(0xFFD5DCE3)),
+)
+
+/**
+ * Overlays that fall or float over the finished photo. One tap picks one, the slider says how much of it,
+ * and the shuffle button lets the flakes fall somewhere else.
+ */
+@Composable
+private fun OverlaySection(overlay: Overlay, onAction: (EditAction) -> Unit, landscape: Boolean) {
+    val kinds: List<OverlayKind?> = listOf<OverlayKind?>(null) + OverlayKind.entries
+    val choose: (OverlayKind?) -> Unit = { kind ->
+        val next = if (kind == null) {
+            Overlay.None
+        } else {
+            Overlay(kind, if (overlay.isNone) Overlay.DEFAULT_AMOUNT else overlay.amount, overlay.seed)
+        }
+        onAction(EditAction.SetOverlay(next))
+    }
+    val cardFor: @Composable (OverlayKind?, Modifier) -> Unit = { kind, modifier ->
+        val look = kind?.let { OVERLAY_LOOKS[it] }
+        PresetCard(
+            name = look?.let { stringResource(it.name) } ?: stringResource(R.string.fxp_none),
+            from = look?.from,
+            to = look?.to,
+            icon = look?.icon,
+            selected = overlay.kind == kind,
+            onClick = { choose(kind) },
+            modifier = modifier,
+        )
+    }
+    if (landscape) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (row in kinds.chunked(LANDSCAPE_COLUMNS)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (kind in row) cardFor(kind, Modifier.weight(1f))
+                    repeat(LANDSCAPE_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    } else {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) {
+            items(kinds, key = { it?.id ?: NO_FILTER_KEY }) { kind ->
+                cardFor(kind, Modifier.width(CARD_WIDTH))
+            }
+        }
+    }
+    if (!overlay.isNone) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            GradeSlider(
+                label = stringResource(R.string.fxo_amount),
+                description = stringResource(R.string.fxo_amount_description),
+                value = overlay.amount,
+                min = Overlay.MIN_AMOUNT,
+                max = Overlay.MAX_AMOUNT,
+                valueText = overlay.amount.toString(),
+                snapToZero = false,
+                onLive = { onAction(EditAction.OverlayLive(overlay.copy(amount = it))) },
+                onFinish = { onAction(EditAction.OverlayCommit) },
+            )
+            TextButton(
+                onClick = { onAction(EditAction.SetOverlay(overlay.copy(seed = Random.nextInt()))) },
+            ) {
+                Text(stringResource(R.string.fxo_shuffle))
+            }
+        }
+    }
+    Hint(stringResource(R.string.fxo_note), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 }
 
 // ---- Sliders ---------------------------------------------------------------------------------
@@ -460,6 +565,7 @@ private fun EffectsSection.label(): String = stringResource(
         EffectsSection.VIGNETTE -> R.string.fx_section_vignette
         EffectsSection.GRAIN -> R.string.fx_section_grain
         EffectsSection.PRESET -> R.string.fx_section_preset
+        EffectsSection.OVERLAY -> R.string.fx_section_overlay
     },
 )
 

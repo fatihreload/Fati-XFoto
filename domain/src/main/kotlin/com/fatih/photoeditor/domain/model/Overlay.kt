@@ -1,0 +1,49 @@
+package com.fatih.photoeditor.domain.model
+
+/**
+ * The kinds of drifting overlay that can be laid over a photo, such as snowfall or rain. The id is part of
+ * the saved format: never rename one.
+ */
+enum class OverlayKind(val id: String) {
+    SNOW("snow"),
+    BLIZZARD("blizzard"),
+    RAIN("rain"),
+    STORM("storm"),
+    FIREFLIES("fireflies"),
+    SPARKLE("sparkle"),
+    BOKEH("bokeh"),
+    HEARTS("hearts"),
+    CONFETTI("confetti"),
+    PETALS("petals"),
+    LEAVES("leaves"),
+    BUBBLES("bubbles"),
+    DUST("dust"),
+    FOG("fog"),
+    ;
+
+    companion object {
+        fun fromId(id: String): OverlayKind? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * An overlay of particles laid over the finished picture: one [kind] (null for none), how much of it
+ * ([amount]) and the [seed] that decides where every flake or drop falls, so the same overlay looks the same
+ * in the preview and in the export, and a new seed shuffles it.
+ */
+data class Overlay(
+    val kind: OverlayKind? = null,
+    val amount: Int = DEFAULT_AMOUNT,
+    val seed: Int = 1,
+) {
+    val isNone: Boolean get() = kind == null
+
+    val isValid: Boolean get() = amount in MIN_AMOUNT..MAX_AMOUNT
+
+    companion object {
+        const val MIN_AMOUNT = 1
+        const val MAX_AMOUNT = 100
+        const val DEFAULT_AMOUNT = 50
+        val None = Overlay()
+    }
+}

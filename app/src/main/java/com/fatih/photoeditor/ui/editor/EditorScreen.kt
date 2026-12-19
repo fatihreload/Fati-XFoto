@@ -468,6 +468,7 @@ private fun PreviewArea(
                     version = state.displayVersion,
                     state = document.state,
                     design = document.effectiveDesign,
+                    overlay = document.effectiveOverlay,
                     selection = designSelection,
                     onAction = onAction,
                     modifier = Modifier.fillMaxSize().padding(8.dp),
@@ -518,6 +519,7 @@ private fun PreviewArea(
                     version = state.displayVersion,
                     state = document.state,
                     design = document.effectiveDesign,
+                    overlay = document.effectiveOverlay,
                     modifier = Modifier.fillMaxSize().padding(8.dp),
                 )
             }
@@ -608,6 +610,7 @@ private fun Controls(
             PanelMode.FILTER -> EffectsPanel(
                 effects = document.effectiveEffects,
                 filter = document.effectiveFilter,
+                overlay = document.effectiveOverlay,
                 thumbnails = filterThumbnails,
                 selection = effectsSelection,
                 onAction = onAction,
@@ -618,6 +621,7 @@ private fun Controls(
             PanelMode.EFFECTS -> EffectsPanel(
                 effects = document.effectiveEffects,
                 filter = document.effectiveFilter,
+                overlay = document.effectiveOverlay,
                 thumbnails = filterThumbnails,
                 selection = effectsSelection,
                 onAction = onAction,

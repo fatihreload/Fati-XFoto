@@ -16,6 +16,9 @@ import com.fatih.photoeditor.domain.design.TextMeasurer
 import com.fatih.photoeditor.domain.design.TextOp
 import com.fatih.photoeditor.domain.model.Design
 import com.fatih.photoeditor.domain.model.FontFamily
+import com.fatih.photoeditor.domain.design.OverlayScene
+import com.fatih.photoeditor.domain.model.Overlay
+import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
@@ -65,6 +68,10 @@ class DesignDrawer {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val matrix = Matrix()
 
+    // An overlay draws hundreds of operations that share a few shapes; each shape is converted only once.
+    // Shapes are compared by identity and forgotten when the scene that used them is.
+    private val androidPaths = WeakHashMap<PathData, Path>()
+
     fun draw(canvas: Canvas, ops: List<DrawOp>) {
         for (op in ops) {
             val saved = canvas.save()
@@ -84,7 +91,7 @@ class DesignDrawer {
     }
 
     private fun drawPath(canvas: Canvas, op: PathOp) {
-        val path = op.path.toAndroid()
+        val path = androidPaths.getOrPut(op.path) { op.path.toAndroid() }
         val fill = op.fill
         if (fill != null) {
             paint.style = Paint.Style.FILL
@@ -153,6 +160,17 @@ class DesignDrawer {
     private companion object {
         const val OPAQUE = 0xFF shl 24
         const val MITER_LIMIT = 8f
+    }
+}
+
+/** Draws the overlay (snow, rain and so on) into a finished picture at its full size, before the design. */
+object OverlayExporter {
+
+    /** [target] must be mutable. Nothing is drawn for no overlay. */
+    fun apply(target: Bitmap, overlay: Overlay) {
+        if (overlay.isNone) return
+        val ops = OverlayScene.build(overlay, target.width, target.height)
+        DesignDrawer().draw(Canvas(target), ops)
     }
 }
 

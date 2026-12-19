@@ -20,6 +20,7 @@ import com.fatih.photoeditor.domain.model.LayerSource
 import com.fatih.photoeditor.domain.model.LayerTransform
 import com.fatih.photoeditor.domain.model.Layers
 import com.fatih.photoeditor.domain.model.MaskOp
+import com.fatih.photoeditor.domain.model.Overlay
 import com.fatih.photoeditor.domain.model.Retouch
 import com.fatih.photoeditor.domain.model.RetouchOp
 import com.fatih.photoeditor.domain.model.RetouchPoint
@@ -173,6 +174,19 @@ sealed interface EditAction {
 
     /** All design elements, the frame, the border and the watermark removed as one undo step. */
     data object ResetDesign : EditAction
+
+    /**
+     * Picks an overlay (snow, rain and so on), or [Overlay.None] to remove it, as one undo step. An overlay that
+     * breaks the limits of the model is ignored.
+     */
+    data class SetOverlay(val overlay: Overlay) : EditAction
+
+    /**
+     * The amount slider of the overlay is being dragged: shown at once, outside the undo history until
+     * [OverlayCommit]. The overlay is drawn over the preview, so this never makes the picture render again.
+     */
+    data class OverlayLive(val overlay: Overlay) : EditAction
+    data object OverlayCommit : EditAction
 }
 
 /** The complete editing session for one photo, as an immutable value. */
@@ -187,6 +201,7 @@ data class EditorDocument(
     val filterStrengthDraft: Int? = null,
     val layersDraft: Layers? = null,
     val designDraft: Design? = null,
+    val overlayDraft: Overlay? = null,
 ) {
     val state: EditState get() = history.present
     val isCropping: Boolean get() = cropDraft != null
@@ -213,6 +228,9 @@ data class EditorDocument(
     /** What the design controls show: the position or slider being dragged, otherwise the committed design. */
     val effectiveDesign: Design get() = designDraft ?: state.design
 
+    /** What the overlay controls show: the amount being dragged, otherwise the committed overlay. */
+    val effectiveOverlay: Overlay get() = overlayDraft ?: state.overlay
+
     /**
      * Whether something is being dragged right now (the preview then renders at reduced size). A design drag is
      * not counted: the design is drawn over the preview, so the picture underneath stays as it is.
@@ -223,7 +241,7 @@ data class EditorDocument(
 
     /** What the preview should draw. */
     val effectiveState: EditState
-        get() = if (!isDragging && designDraft == null) {
+        get() = if (!isDragging && designDraft == null && overlayDraft == null) {
             state
         } else {
             state.copy(
@@ -233,6 +251,7 @@ data class EditorDocument(
                 filter = effectiveFilter,
                 layers = effectiveLayers,
                 design = effectiveDesign,
+                overlay = effectiveOverlay,
             )
         }
 
@@ -335,6 +354,10 @@ data class EditorDocument(
         EditAction.DesignCommit -> designDraft?.let { commitDesign(it) } ?: this
         EditAction.ResetDesign ->
             if (state.design.isNone) withoutDrafts() else commit(state.copy(design = Design.None))
+        is EditAction.SetOverlay -> commitOverlay(action.overlay)
+        is EditAction.OverlayLive ->
+            if (!action.overlay.isValid || action.overlay == effectiveOverlay) this else copy(overlayDraft = action.overlay)
+        EditAction.OverlayCommit -> overlayDraft?.let { commitOverlay(it) } ?: this
         is EditAction.SelectAspect,
         is EditAction.DragCrop,
         EditAction.ResetCrop,
@@ -412,6 +435,9 @@ data class EditorDocument(
             is EditAction.DesignLive,
             EditAction.DesignCommit,
             EditAction.ResetDesign,
+            is EditAction.SetOverlay,
+            is EditAction.OverlayLive,
+            EditAction.OverlayCommit,
             -> this
         }
 
@@ -423,6 +449,7 @@ data class EditorDocument(
             filterStrengthDraft = null,
             layersDraft = null,
             designDraft = null,
+            overlayDraft = null,
         )
 
     private fun commit(next: EditState): EditorDocument =
@@ -434,7 +461,15 @@ data class EditorDocument(
             filterStrengthDraft = null,
             layersDraft = null,
             designDraft = null,
+            overlayDraft = null,
         )
+
+    /** An overlay that breaks the limits of the model is ignored, never stored. */
+    private fun commitOverlay(overlay: Overlay): EditorDocument = when {
+        !overlay.isValid -> copy(overlayDraft = null)
+        overlay == state.overlay -> copy(overlayDraft = null)
+        else -> commit(state.copy(overlay = overlay))
+    }
 
     /** A design that breaks the limits of the model (a corrupt value from outside) is ignored, never stored. */
     private fun commitDesign(design: Design): EditorDocument = when {

@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.design.DesignScene
+import com.fatih.photoeditor.domain.design.OverlayScene
+import com.fatih.photoeditor.domain.model.Overlay
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
 import com.fatih.photoeditor.domain.geometry.Viewport
 import com.fatih.photoeditor.domain.geometry.ViewportMath
@@ -65,6 +67,7 @@ fun PhotoCanvas(
     state: EditState,
     modifier: Modifier = Modifier,
     design: Design = Design.None,
+    overlay: Overlay = Overlay.None,
 ) {
     val plan = remember(logicalWidth, logicalHeight, state.orientation, state.crop) {
         RenderGeometry.plan(logicalWidth, logicalHeight, EditState(state.orientation, state.crop))
@@ -78,6 +81,9 @@ fun PhotoCanvas(
     val drawer = remember { DesignDrawer() }
     val ops = remember(design, plan.outputWidth, plan.outputHeight) {
         if (design.isNone) emptyList() else DesignScene.build(design, plan.outputWidth, plan.outputHeight, AndroidTextMeasurer)
+    }
+    val overlayOps = remember(overlay, plan.outputWidth, plan.outputHeight) {
+        if (overlay.isNone) emptyList() else OverlayScene.build(overlay, plan.outputWidth, plan.outputHeight)
     }
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     // A changed picture or a rotated screen starts again from "fit".
@@ -136,6 +142,7 @@ fun PhotoCanvas(
                 native.scale(target.width / contentWidth, target.height / contentHeight)
                 native.clipRect(0f, 0f, contentWidth, contentHeight)
                 native.drawBitmap(bitmap, matrix, paint)
+                if (overlayOps.isNotEmpty()) drawer.draw(native, overlayOps)
                 if (ops.isNotEmpty()) drawer.draw(native, ops)
                 native.restoreToCount(checkpoint)
             }

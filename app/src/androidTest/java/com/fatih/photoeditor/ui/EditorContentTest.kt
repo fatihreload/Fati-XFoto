@@ -570,7 +570,7 @@ class EditorContentTest {
     private fun filter(): FilterSelection? = latest!!.state.filter
 
     private fun openEffects() {
-        rule.onNodeWithText("Efek").performClick()
+        rule.onNodeWithText("Filter").performClick()
     }
 
     @Test
@@ -808,7 +808,7 @@ class EditorContentTest {
         assertTrue(effects().isNone)
     }
 
-    private val allTabs = listOf("Transform", "Sesuaikan", "Warna", "Efek", "Retus")
+    private val allTabs = listOf("Transform", "Sesuaikan", "Warna", "Filter", "Effect", "Retus")
 
     @Test
     fun allFiveTabsExistInThePortraitPanel() {

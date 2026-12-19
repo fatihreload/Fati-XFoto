@@ -22,6 +22,7 @@ import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.engine.BitmapSurface
 import com.fatih.photoeditor.engine.EffectsRenderer
+import com.fatih.photoeditor.engine.OverlayExporter
 import com.fatih.photoeditor.engine.DesignExporter
 import com.fatih.photoeditor.engine.DeviceMemory
 import com.fatih.photoeditor.engine.GeometryRenderer
@@ -130,7 +131,8 @@ class ImageExporter(
         val needsCopy = whole ||
             !info.exifOrientation.then(state.orientation).isIdentity ||
             !state.hasNoPixelEdits ||
-            !state.design.isNone
+            !state.design.isNone ||
+            !state.overlay.isNone
         // Retouching and layers are placed on the whole photo, so the whole photo has to fit, not only the crop.
         val width = if (whole) info.rawWidth else plan.sourceRect.width
         val height = if (whole) info.rawHeight else plan.sourceRect.height
@@ -166,7 +168,7 @@ class ImageExporter(
             renderRetouched(uri, info, state, settings, sample, onStep)
         }
         val spec = specFor(state)
-        if (spec.isIdentity && state.design.isNone) return geometric
+        if (spec.isIdentity && state.design.isNone && state.overlay.isNone) return geometric
 
         // The picture is turned and cropped first (fewer pixels), then every pixel edit is applied
         // to the finished picture, in place when possible. Effects that depend on position, such as
@@ -183,11 +185,10 @@ class ImageExporter(
             onStep(ExportStep.ADJUSTING)
             EffectsRenderer.applyInPlace(target, spec.forFinishedPicture(target.width, target.height))
         }
-        // The design is drawn last, over the finished picture, so its colours are never graded.
-        if (!state.design.isNone) {
-            onStep(ExportStep.DESIGNING)
-            DesignExporter.apply(target, state.design)
-        }
+        // The overlay and then the design are drawn last, over the finished picture, so their colours are never graded.
+        if (!state.overlay.isNone || !state.design.isNone) onStep(ExportStep.DESIGNING)
+        if (!state.overlay.isNone) OverlayExporter.apply(target, state.overlay)
+        if (!state.design.isNone) DesignExporter.apply(target, state.design)
         return target
     }
 

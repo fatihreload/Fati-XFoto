@@ -5,6 +5,8 @@ import com.fatih.photoeditor.domain.model.Adjustments
 import com.fatih.photoeditor.domain.model.CropRect
 import com.fatih.photoeditor.domain.model.EditState
 import com.fatih.photoeditor.domain.model.Orientation
+import com.fatih.photoeditor.domain.model.Overlay
+import com.fatih.photoeditor.domain.model.OverlayKind
 import com.fatih.photoeditor.domain.model.BalanceRange
 import com.fatih.photoeditor.domain.model.ColorBalance
 import com.fatih.photoeditor.domain.model.ColorGrading
@@ -38,7 +40,7 @@ data class EditSession(
 /**
  * Versioned text form of [EditState], so later stages can add fields safely.
  * v1 (Stage 1) had geometry only, v2 added adjustments, v3 colour grading, v4 effects and filter, v5
- * retouching, v6 layers; all are still read and everything is written as v7 (design tools).
+ * retouching, v6 layers, v7 design tools; all are still read and everything is written as v8 (overlay).
  */
 object EditStateCodec {
 
@@ -49,9 +51,10 @@ object EditStateCodec {
     private const val V5 = "v5"
     private const val V6 = "v6"
     private const val V7 = "v7"
+    private const val V8 = "v8"
 
     fun encode(state: EditState): String = listOf(
-        V7,
+        V8,
         state.orientation.quarterTurns,
         if (state.orientation.mirrored) 1 else 0,
         state.crop.left,
@@ -69,6 +72,7 @@ object EditStateCodec {
         encodeRetouch(state.retouch),
         LayersCodec.encode(state.layers),
         DesignCodec.encode(state.design),
+        encodeOverlay(state.overlay),
     ).joinToString(";")
 
     /** Returns null for anything unreadable instead of throwing. */
@@ -82,6 +86,7 @@ object EditStateCodec {
             V5 -> 16
             V6 -> 17
             V7 -> 18
+            V8 -> 19
             else -> return null
         }
         if (parts.size != expectedParts) return null
@@ -95,8 +100,9 @@ object EditStateCodec {
         val crop = CropRect(edges[0], edges[1], edges[2], edges[3])
         if (!crop.isValid) return null
         val adjustments = if (parts[0] == V1) Adjustments.None else decodeAdjustments(parts[7]) ?: return null
-        val hasGrading = parts[0] == V3 || parts[0] == V4 || parts[0] == V5 || parts[0] == V6 || parts[0] == V7
-        val hasEffects = parts[0] == V4 || parts[0] == V5 || parts[0] == V6 || parts[0] == V7
+        val v7plus = parts[0] == V7 || parts[0] == V8
+        val hasGrading = parts[0] == V3 || parts[0] == V4 || parts[0] == V5 || parts[0] == V6 || v7plus
+        val hasEffects = parts[0] == V4 || parts[0] == V5 || parts[0] == V6 || v7plus
         val grading = if (hasGrading) decodeGrading(parts) ?: return null else ColorGrading.None
         val effects = if (hasEffects) decodeEffects(parts[13]) ?: return null else Effects.None
         val filter = if (hasEffects) {
@@ -107,10 +113,25 @@ object EditStateCodec {
         } else {
             null
         }
-        val retouch = if (parts[0] == V5 || parts[0] == V6 || parts[0] == V7) decodeRetouch(parts[15]) ?: return null else Retouch.None
-        val layers = if (parts[0] == V6 || parts[0] == V7) LayersCodec.decode(parts[16]) ?: return null else Layers.None
-        val design = if (parts[0] == V7) DesignCodec.decode(parts[17]) ?: return null else Design.None
-        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter, retouch, layers, design)
+        val retouch = if (parts[0] == V5 || parts[0] == V6 || v7plus) decodeRetouch(parts[15]) ?: return null else Retouch.None
+        val layers = if (parts[0] == V6 || v7plus) LayersCodec.decode(parts[16]) ?: return null else Layers.None
+        val design = if (v7plus) DesignCodec.decode(parts[17]) ?: return null else Design.None
+        val overlay = if (parts[0] == V8) decodeOverlay(parts[18]) ?: return null else Overlay.None
+        return EditState(Orientation(turns, mirrored), crop, adjustments, grading, effects, filter, retouch, layers, design, overlay)
+    }
+
+    // ---- Overlay: "-" for none, otherwise "kind,amount,seed" ---------------------------------
+
+    private fun encodeOverlay(overlay: Overlay): String =
+        overlay.kind?.let { "${it.id},${overlay.amount},${overlay.seed}" } ?: "-"
+
+    private fun decodeOverlay(text: String): Overlay? {
+        if (text == "-") return Overlay.None
+        val pieces = text.split(',')
+        if (pieces.size != 3) return null
+        val kind = OverlayKind.fromId(pieces[0]) ?: return null
+        val overlay = Overlay(kind, pieces[1].toIntOrNull() ?: return null, pieces[2].toIntOrNull() ?: return null)
+        return overlay.takeIf { it.isValid }
     }
 
     private fun decodeAdjustments(text: String): Adjustments? {

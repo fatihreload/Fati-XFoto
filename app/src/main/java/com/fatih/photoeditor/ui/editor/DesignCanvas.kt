@@ -44,6 +44,8 @@ import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.design.DesignDefaults
 import com.fatih.photoeditor.domain.design.DesignHit
 import com.fatih.photoeditor.domain.design.DesignScene
+import com.fatih.photoeditor.domain.design.OverlayScene
+import com.fatih.photoeditor.domain.model.Overlay
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.geometry.DisplayRect
 import com.fatih.photoeditor.domain.geometry.RenderGeometry
@@ -84,6 +86,7 @@ fun DesignCanvas(
     selection: DesignSelection,
     onAction: (EditAction) -> Unit,
     modifier: Modifier = Modifier,
+    overlay: Overlay = Overlay.None,
 ) {
     val plan = remember(logicalWidth, logicalHeight, state.orientation, state.crop) {
         RenderGeometry.plan(logicalWidth, logicalHeight, EditState(state.orientation, state.crop))
@@ -108,6 +111,9 @@ fun DesignCanvas(
     val height = plan.outputHeight
 
     val ops = remember(design, width, height) { DesignScene.build(design, width, height, AndroidTextMeasurer) }
+    val overlayOps = remember(overlay, width, height) {
+        if (overlay.isNone) emptyList() else OverlayScene.build(overlay, width, height)
+    }
     val chosen = selection.selectedId?.let { design.findPlaced(it) }
 
     val currentDesign by rememberUpdatedState(design)
@@ -316,6 +322,7 @@ fun DesignCanvas(
                 native.scale(area.width / contentWidth, area.height / contentHeight)
                 native.clipRect(0f, 0f, contentWidth, contentHeight)
                 native.drawBitmap(bitmap, matrix, paint)
+                if (overlayOps.isNotEmpty()) drawer.draw(native, overlayOps)
                 drawer.draw(native, ops)
                 if (live.size >= 1 && selection.drawing && !selection.eraser) {
                     val pending = StrokeElement(

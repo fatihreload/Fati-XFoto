@@ -1,5 +1,11 @@
 # Changelog
 
+## Overlays: snow, rain and more
+
+- The **Effect** tab has a new first section **Overlay** with 14 overlays laid over the finished photo: Salju, Badai Salju, Hujan, Hujan Badai, Kunang-kunang, Berkilau, Bokeh, Hati, Konfeti, Sakura, Daun Gugur, Gelembung, Debu Emas and Kabut.
+- A slider sets how much falls ("Jumlah") and **Acak ulang posisi** shuffles where it falls. One undo step per change.
+- The overlay is saved with the edit (saved text is now version 8; older edits still open) and is drawn the same way in the preview, the Design tab and the export, just before text and stickers.
+
 ## Ready-to-use effects
 
 - The **Effect** tab has a new first section **Siap pakai** with 22 one-tap effects (dreamy glow, old film, glitch, five duotone colours, HD sharp, dark and light vignette and more) plus **Tanpa** to clear them.

@@ -64,15 +64,26 @@ class EditSessionCodecTest {
     }
 
     @Test
-    fun savedTextIsVersionSeven() {
+    fun savedTextIsVersionEight() {
         val text = EditStateCodec.encode(EditState(adjustments = Adjustments(exposure = 7)))
         val zeros24 = List(24) { 0 }.joinToString(",")
         val curve = "0:0,1000:1000"
         assertEquals(
-            "v7;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
-                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30,0,0,0,0,0,210;-;-;-;-",
+            "v8;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+                "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30,0,0,0,0,0,210;-;-;-;-;-",
             text,
         )
+    }
+
+    @Test
+    fun versionSevenTextStillReads() {
+        val zeros24 = List(24) { 0 }.joinToString(",")
+        val curve = "0:0,1000:1000"
+        val v7 = "v7;0;0;0.0;0.0;1.0;1.0;7,0,0,0,0,0,0,0,0,0,0;$zeros24;$curve|$curve|$curve|$curve;" +
+            "0,0,0,0,0,0,0,0,0,0,0,0;0,0,0,0,0,0,0,0,0,1;-;0,0,0,0,0,0,50,50,0,30,0,0,0,0,0,210;-;-;-;-"
+        val state = EditStateCodec.decode(v7)
+        assertEquals(7, state?.adjustments?.exposure)
+        assertEquals(com.fatih.photoeditor.domain.model.Overlay.None, state?.overlay)
     }
 
     @Test
