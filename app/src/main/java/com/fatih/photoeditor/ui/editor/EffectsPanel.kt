@@ -59,14 +59,14 @@ import com.fatih.photoeditor.domain.model.OverlayKind
 import com.fatih.photoeditor.engine.FilterThumbnails
 import kotlin.random.Random
 
-enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET, OVERLAY, EID }
+enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET, OVERLAY, EID, ROMANTIC }
 
 /** What the Filter tab holds: the filters, nothing else. */
 val FILTER_TAB_SECTIONS = listOf(EffectsSection.FILTER)
 
 /** What the Effect tab holds: overlays (snow, rain and so on), ready-made effects, the creative effects, then detail, vignette and grain. */
 val EFFECTS_TAB_SECTIONS = listOf(
-    EffectsSection.OVERLAY, EffectsSection.EID, EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
+    EffectsSection.OVERLAY, EffectsSection.EID, EffectsSection.ROMANTIC, EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
 )
 
 /** Which section of the Effect tab is open; kept across rotation. */
@@ -138,8 +138,9 @@ fun EffectsPanel(
                     EffectsSection.VIGNETTE -> effects[EffectKind.VIGNETTE] != 0
                     EffectsSection.GRAIN -> effects[EffectKind.GRAIN] != 0
                     EffectsSection.PRESET -> EffectPresetCatalog.all.any { it.effects == effects }
-                    EffectsSection.OVERLAY -> overlay.kind?.let { it !in EID_KINDS } == true
+                    EffectsSection.OVERLAY -> overlay.kind?.let { it !in EID_KINDS && it !in ROMANTIC_KINDS } == true
                     EffectsSection.EID -> overlay.kind?.let { it in EID_KINDS } == true
+                    EffectsSection.ROMANTIC -> overlay.kind?.let { it in ROMANTIC_KINDS } == true
                 }
                 if (edited) "${section.label()} •" else section.label()
             },
@@ -157,6 +158,7 @@ fun EffectsPanel(
             EffectsSection.PRESET -> PresetSection(effects, onAction, landscape)
             EffectsSection.OVERLAY -> OverlaySection(overlay, onAction, landscape, GENERAL_OVERLAY_KINDS)
             EffectsSection.EID -> OverlaySection(overlay, onAction, landscape, EID_OVERLAY_KINDS)
+            EffectsSection.ROMANTIC -> OverlaySection(overlay, onAction, landscape, ROMANTIC_OVERLAY_KINDS)
         }
     }
 }
@@ -465,15 +467,31 @@ private val OVERLAY_LOOKS: Map<OverlayKind, OverlayLook> = mapOf(
     OverlayKind.MOSQUE to OverlayLook("🕌", R.string.fxo_mosque, Color(0xFF0E1A2E), Color(0xFFE8A040)),
     OverlayKind.FANOUS to OverlayLook("🕯️", R.string.fxo_fanous, Color(0xFF0A3A3A), Color(0xFFF0B040)),
     OverlayKind.EID_GARLAND to OverlayLook("🎊", R.string.fxo_eid_garland, Color(0xFF1B5E3A), Color(0xFFF2D060)),
+    OverlayKind.HEART_FRAME to OverlayLook("💞", R.string.fxo_heart_frame, Color(0xFF5A1A3A), Color(0xFFFF8FAF)),
+    OverlayKind.LOVE_SPARKLE to OverlayLook("💖", R.string.fxo_love_sparkle, Color(0xFF4A1A4A), Color(0xFFFFB3D9)),
+    OverlayKind.HEART_RAIN to OverlayLook("💕", R.string.fxo_heart_rain, Color(0xFF5A1A30), Color(0xFFFF6B9A)),
+    OverlayKind.HEART_BALLOONS to OverlayLook("❤️", R.string.fxo_heart_balloons, Color(0xFF3A1030), Color(0xFFFF4D6D)),
+    OverlayKind.HEART_BOKEH to OverlayLook("💓", R.string.fxo_heart_bokeh, Color(0xFF3A1A3A), Color(0xFFFFC1D6)),
+    OverlayKind.ROSE_PETALS to OverlayLook("🥀", R.string.fxo_rose_petals, Color(0xFF3A0A14), Color(0xFFD32F2F)),
+    OverlayKind.ROSES to OverlayLook("🌹", R.string.fxo_roses, Color(0xFF2A0A14), Color(0xFFE53935)),
+    OverlayKind.CUPID to OverlayLook("💘", R.string.fxo_cupid, Color(0xFF4A1A3A), Color(0xFFFF8FAF)),
+    OverlayKind.PINK_GLOW to OverlayLook("💝", R.string.fxo_pink_glow, Color(0xFF6A2A5A), Color(0xFFFFA06F)),
 )
 
-/** The overlays made for Idul Fitri, and what the Idul Fitri section lists (some of the general ones too). */
+/** The overlays made for Idul Fitri, and what the Idul Fitri and Romantis sections list (some general ones too). */
 private val EID_KINDS: Set<OverlayKind> = OverlayKind.entries.filter { it.isEid }.toSet()
 private val EID_OVERLAY_KINDS: List<OverlayKind> = listOf(
     OverlayKind.EID_GARLAND, OverlayKind.CRESCENTS, OverlayKind.KETUPAT, OverlayKind.MOSQUE, OverlayKind.FANOUS,
     OverlayKind.FIREWORKS, OverlayKind.LANTERNS, OverlayKind.STARS, OverlayKind.DUST,
 )
-private val GENERAL_OVERLAY_KINDS: List<OverlayKind> = OverlayKind.entries.filter { !it.isEid }
+private val ROMANTIC_KINDS: Set<OverlayKind> = OverlayKind.entries.filter { it.isRomantic }.toSet()
+private val ROMANTIC_OVERLAY_KINDS: List<OverlayKind> = listOf(
+    OverlayKind.HEART_FRAME, OverlayKind.LOVE_SPARKLE, OverlayKind.HEART_RAIN, OverlayKind.HEART_BALLOONS,
+    OverlayKind.HEART_BOKEH, OverlayKind.ROSE_PETALS, OverlayKind.ROSES, OverlayKind.CUPID, OverlayKind.PINK_GLOW,
+    OverlayKind.HEARTS, OverlayKind.PETALS, OverlayKind.BOKEH, OverlayKind.SPARKLE, OverlayKind.FIREFLIES,
+    OverlayKind.DUST,
+)
+private val GENERAL_OVERLAY_KINDS: List<OverlayKind> = OverlayKind.entries.filter { !it.isEid && !it.isRomantic }
 
 /**
  * Overlays that fall or float over the finished photo. One tap picks one, the slider says how much of it,
@@ -601,6 +619,7 @@ private fun EffectsSection.label(): String = stringResource(
         EffectsSection.PRESET -> R.string.fx_section_preset
         EffectsSection.OVERLAY -> R.string.fx_section_overlay
         EffectsSection.EID -> R.string.fx_section_eid
+        EffectsSection.ROMANTIC -> R.string.fx_section_romantic
     },
 )
 

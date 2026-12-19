@@ -226,6 +226,16 @@
     <string name="fxo_mosque">Siluet Masjid</string>
     <string name="fxo_fanous">Lentera Ramadan</string>
     <string name="fxo_eid_garland">Meriah Lebaran</string>
+    <string name="fx_section_romantic">Romantis</string>
+    <string name="fxo_heart_frame">Bingkai Hati</string>
+    <string name="fxo_love_sparkle">Hati Berkilau</string>
+    <string name="fxo_heart_rain">Hujan Cinta</string>
+    <string name="fxo_heart_balloons">Balon Hati</string>
+    <string name="fxo_heart_bokeh">Bokeh Hati</string>
+    <string name="fxo_rose_petals">Kelopak Mawar</string>
+    <string name="fxo_roses">Mawar</string>
+    <string name="fxo_cupid">Panah Cinta</string>
+    <string name="fxo_pink_glow">Rona Cinta</string>
     <string name="fxo_amount">Jumlah</string>
     <string name="fxo_amount_description">Jumlah salju, hujan, atau hiasan yang jatuh di atas foto</string>
     <string name="fxo_shuffle">Acak ulang posisi</string>

@@ -38,7 +38,21 @@ enum class OverlayKind(val id: String) {
     MOSQUE("mosque"),
     FANOUS("fanous"),
     EID_GARLAND("eid_garland"),
+    HEART_FRAME("heart_frame"),
+    LOVE_SPARKLE("love_sparkle"),
+    HEART_RAIN("heart_rain"),
+    HEART_BALLOONS("heart_balloons"),
+    HEART_BOKEH("heart_bokeh"),
+    ROSE_PETALS("rose_petals"),
+    ROSES("roses"),
+    CUPID("cupid"),
+    PINK_GLOW("pink_glow"),
     ;
+
+    /** The overlays made for romance; the screen lists them in a section of their own. */
+    val isRomantic: Boolean
+        get() = this == HEART_FRAME || this == LOVE_SPARKLE || this == HEART_RAIN || this == HEART_BALLOONS ||
+            this == HEART_BOKEH || this == ROSE_PETALS || this == ROSES || this == CUPID || this == PINK_GLOW
 
     /** The overlays made for Idul Fitri; the screen lists them in a section of their own. */
     val isEid: Boolean

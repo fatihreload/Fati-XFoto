@@ -1,5 +1,11 @@
 # Changelog
 
+## Romantic overlays
+
+- A new section **Romantis** in **Effect**, after Idul Fitri, with nine overlays made for romance: Bingkai Hati (a border of hearts around the photo), Hati Berkilau, Hujan Cinta, Balon Hati, Bokeh Hati, Kelopak Mawar, Mawar, Panah Cinta (hearts pierced by arrows) and Rona Cinta (a pink and peach glow at the edges).
+- The section also lists Hati, Sakura, Bokeh, Berkilau, Kunang-kunang and Debu Emas, which are the same overlays as in the Overlay section.
+- The Overlay section now lists only the general overlays. The saved format is unchanged.
+
 ## Idul Fitri overlays
 
 - A new section **Idul Fitri** in **Effect**, next to Overlay, with five overlays made for the holiday: Meriah Lebaran (a garland of ketupat, crescents, stars and lanterns across the top), Bulan Sabit, Ketupat (hanging), Siluet Masjid (a mosque skyline with moon and stars) and Lentera Ramadan (hanging Arabic lanterns).

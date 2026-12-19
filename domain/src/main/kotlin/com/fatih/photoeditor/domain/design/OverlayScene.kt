@@ -59,6 +59,15 @@ object OverlayScene {
             OverlayKind.MOSQUE -> b.mosque()
             OverlayKind.FANOUS -> b.fanous()
             OverlayKind.EID_GARLAND -> b.eidGarland()
+            OverlayKind.HEART_FRAME -> b.heartFrame()
+            OverlayKind.LOVE_SPARKLE -> b.loveSparkle()
+            OverlayKind.HEART_RAIN -> b.heartRain()
+            OverlayKind.HEART_BALLOONS -> b.heartBalloons()
+            OverlayKind.HEART_BOKEH -> b.heartBokeh()
+            OverlayKind.ROSE_PETALS -> b.rosePetals()
+            OverlayKind.ROSES -> b.roses()
+            OverlayKind.CUPID -> b.cupid()
+            OverlayKind.PINK_GLOW -> b.pinkGlow()
         }
         return b.ops
     }
@@ -231,6 +240,21 @@ object OverlayScene {
         .rect(-0.5f, 0.75f, 0.5f, 0.92f)
         .rect(-0.05f, 0.92f, 0.05f, 1.5f)
         .build()
+
+    /** The curl in the middle of a rose: a spiral of two and a half turns. */
+    private val ROSE_SPIRAL: PathData = run {
+        val b = PathBuilder().moveTo(0f, 0f)
+        val steps = 48
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps
+            val a = t * 2.5 * 2 * PI
+            b.lineTo((0.5f * t * cos(a)).toFloat(), (0.5f * t * sin(a)).toFloat())
+        }
+        b.build()
+    }
+
+    private val ROMANTIC_REDS = intArrayOf(0xB71C1C, 0xD32F2F, 0xE53935, 0xC2185B, 0xAD1457)
+    private val ROMANTIC_PINKS = intArrayOf(0xFF4D79, 0xFF8FAF, 0xFFB3C7, 0xE5254F, 0xFFFFFF, 0xFFD6E0)
 
     private fun rgb(value: Int): Int = (0xFF shl 24) or value
 
@@ -795,6 +819,145 @@ object OverlayScene {
                     2 -> add(STAR5, px, cy, r, r, between(-0.3f, 0.3f), rgb(0xFFF1B8), 0.97f)
                     else -> drawFanous(px, cy, r * 0.9f, pick(fanousColors))
                 }
+            }
+        }
+
+        fun heartFrame() {
+            val colors = intArrayOf(rgb(0xFF4D79), rgb(0xFF8FAF), rgb(0xFFB3C7), rgb(0xE5254F), rgb(0xFFFFFF))
+            val inset = long * 0.035f
+            val iw = (w - 2 * inset).coerceAtLeast(1f)
+            val ih = (h - 2 * inset).coerceAtLeast(1f)
+            val perimeter = 2 * (iw + ih)
+            val n = count(34)
+            for (i in 0 until n) {
+                val s = ((i + between(-0.25f, 0.25f)) / n).mod(1f) * perimeter
+                val (px, py) = when {
+                    s < iw -> inset + s to inset
+                    s < iw + ih -> (inset + iw) to (inset + s - iw)
+                    s < 2 * iw + ih -> (inset + iw - (s - iw - ih)) to (inset + ih)
+                    else -> inset to (inset + ih - (s - 2 * iw - ih))
+                }
+                val r = long * between(0.012f, 0.028f)
+                add(HEART, px, py, r, r, between(-0.4f, 0.4f), pick(colors), between(0.8f, 0.97f))
+                if (i % 3 == 0) add(STAR4, px + r * 1.7f, py, r * 0.55f, r * 0.55f, 0f, rgb(0xFFFFFF), 0.85f)
+            }
+        }
+
+        fun loveSparkle() {
+            val colors = intArrayOf(rgb(0xFF4D79), rgb(0xFF8FAF), rgb(0xFFFFFF), rgb(0xFFD54F), rgb(0xFFB3C7))
+            repeat(count(22)) {
+                val r = long * between(0.01f, 0.03f)
+                val cx = x()
+                val cy = y()
+                val color = pick(colors)
+                add(CIRCLE, cx, cy, r * 1.5f, r * 1.5f, 0f, color, 0.14f)
+                add(HEART, cx, cy, r, r, between(-0.4f, 0.4f), color, between(0.7f, 0.96f))
+                add(STAR4, cx - r * 0.35f, cy - r * 0.4f, r * 0.7f, r * 0.7f, 0f, rgb(0xFFFFFF), 0.95f)
+            }
+            repeat(count(20)) {
+                val r = long * between(0.003f, 0.008f)
+                add(STAR4, x(), y(), r, r, 0f, rgb(0xFFFFFF), between(0.6f, 1f))
+            }
+        }
+
+        fun heartRain() {
+            repeat(count(120)) {
+                val depth = rnd.nextFloat()
+                val r = long * between(0.005f, 0.006f + 0.008f * depth)
+                add(HEART, x(), y(), r, r, between(-0.5f, 0.5f), rgb(ROMANTIC_PINKS[rnd.nextInt(ROMANTIC_PINKS.size)]), 0.5f + 0.45f * depth)
+            }
+        }
+
+        fun heartBalloons() {
+            val colors = intArrayOf(rgb(0xE5254F), rgb(0xFF4D79), rgb(0xFF8FAF), rgb(0xFFFFFF), rgb(0xFFD54F))
+            repeat(count(12)) {
+                val r = long * between(0.025f, 0.055f)
+                val cx = x()
+                val cy = y()
+                val color = pick(colors)
+                val tilt = between(-0.25f, 0.25f)
+                add(STRING, cx, cy + r * 0.95f, r * 1.2f, r * 1.2f, tilt, null, 0.7f, stroke = rgb(0xFFFFFF), strokeWidth = long * 0.0014f / (r * 1.2f))
+                add(HEART, cx, cy, r, r, tilt, color, 0.93f)
+                add(CIRCLE, cx - r * 0.42f, cy - r * 0.45f, r * 0.14f, r * 0.26f, 0.6f, rgb(0xFFFFFF), 0.55f)
+            }
+        }
+
+        fun heartBokeh() {
+            val colors = intArrayOf(rgb(0xFF8FAF), rgb(0xFFB3C7), rgb(0xFFFFFF), rgb(0xFFD54F), rgb(0xFF4D79))
+            repeat(count(20)) {
+                val r = long * between(0.02f, 0.07f)
+                val color = pick(colors)
+                val opacity = between(0.12f, 0.28f)
+                add(HEART, x(), y(), r, r, between(-0.4f, 0.4f), color, opacity, stroke = color, strokeWidth = 0.05f)
+            }
+        }
+
+        fun rosePetals() {
+            repeat(count(48)) {
+                val r = long * between(0.013f, 0.03f)
+                val cx = x()
+                val cy = y()
+                val angle = between(0f, 6.28f)
+                add(PETAL, cx, cy, r * 0.8f, r, angle, rgb(ROMANTIC_REDS[rnd.nextInt(ROMANTIC_REDS.size)]), between(0.8f, 0.97f))
+                // A lighter shine on the curl of the petal.
+                add(PETAL, cx - sin(angle) * r * 0.1f, cy + cos(angle) * r * 0.1f, r * 0.4f, r * 0.6f, angle, rgb(0xFFFFFF), 0.18f)
+            }
+        }
+
+        fun roses() {
+            val dark = rgb(0x7F0F1F)
+            repeat(count(10)) {
+                val r = long * between(0.02f, 0.045f)
+                val cx = x()
+                val cy = y()
+                val color = rgb(ROMANTIC_REDS[rnd.nextInt(ROMANTIC_REDS.size)])
+                val tilt = between(-0.6f, 0.6f)
+                add(LEAF, cx - r * 0.9f, cy + r * 0.7f, r * 0.35f, r * 0.75f, tilt + 1.0f, rgb(0x2E7D32), 0.95f)
+                add(LEAF, cx + r * 0.9f, cy + r * 0.7f, r * 0.35f, r * 0.75f, tilt - 1.0f, rgb(0x388E3C), 0.95f)
+                add(CIRCLE, cx, cy, r, r, 0f, color, 0.97f, stroke = dark, strokeWidth = 0.05f)
+                add(CIRCLE, cx, cy, r * 0.74f, r * 0.74f, 0f, rgb(0xFFFFFF), 0.12f, stroke = dark, strokeWidth = 0.05f)
+                add(ROSE_SPIRAL, cx, cy, r * 1.6f, r * 1.6f, tilt, null, 0.85f, stroke = dark, strokeWidth = 0.05f)
+            }
+        }
+
+        fun cupid() {
+            val colors = intArrayOf(rgb(0xE5254F), rgb(0xFF4D79), rgb(0xFF8FAF))
+            val shaft = rgb(0xFFD54F)
+            repeat(count(5)) {
+                val r = long * between(0.03f, 0.06f)
+                val cx = x()
+                val cy = y()
+                add(CIRCLE, cx, cy, r * 1.5f, r * 1.5f, 0f, rgb(0xFF8FAF), 0.15f)
+                add(HEART, cx, cy, r, r, 0f, pick(colors), 0.96f)
+                add(CIRCLE, cx - r * 0.4f, cy - r * 0.45f, r * 0.14f, r * 0.26f, 0.6f, rgb(0xFFFFFF), 0.55f)
+                // An arrow through the heart, from the lower left to the upper right.
+                val a = between(-0.75f, -0.45f)
+                val half = r * 1.6f
+                val width = long * 0.0024f
+                val tx = cx - cos(a) * half
+                val ty = cy - sin(a) * half
+                val hx = cx + cos(a) * half
+                val hy = cy + sin(a) * half
+                line(tx, ty, a, half * 2f, width, shaft, 0.97f)
+                add(KNOT, hx, hy, r * 0.22f, r * 0.22f, a + (PI / 2).toFloat(), shaft, 0.97f)
+                line(tx, ty, a + 0.5f, r * 0.55f, width, shaft, 0.97f)
+                line(tx, ty, a - 0.5f, r * 0.55f, width, shaft, 0.97f)
+                line(tx + cos(a) * r * 0.3f, ty + sin(a) * r * 0.3f, a + 0.5f, r * 0.5f, width, shaft, 0.97f)
+                line(tx + cos(a) * r * 0.3f, ty + sin(a) * r * 0.3f, a - 0.5f, r * 0.5f, width, shaft, 0.97f)
+            }
+        }
+
+        fun pinkGlow() {
+            val f = 0.5f + amount / 100f
+            val r = long * 0.04f
+            val spots = listOf(0f to 0f, w to 0f, 0f to h, w to h, w / 2f to 0f, w / 2f to h)
+            for ((i, spot) in spots.withIndex()) {
+                val color = if (i % 2 == 0) rgb(0xFF6FA5) else rgb(0xFFA06F)
+                softDot(spot.first, spot.second, r, color, 0.3f * f, layers = 6)
+            }
+            repeat(count(18)) {
+                val s = long * between(0.003f, 0.01f)
+                add(STAR4, x(), y(), s, s, 0f, rgb(0xFFFFFF), between(0.6f, 1f))
             }
         }
 
