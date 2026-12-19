@@ -1,5 +1,10 @@
 # Changelog
 
+## Separate Filter and Effect tabs
+
+- The tab **Detail & Effects** is now the tab **Filter** and holds only the filters (cards and filter strength).
+- A new tab **Effect** sits right next to it with the creative effects, **Detail**, **Vignette** and **Grain** as sections.
+
 ## Effect section — creative effects beside Filter
 
 - Tab **Detail & Effects** now has a new section **Effect**, placed right after **Filter** (Filter · Effect · Detail · Vignette · Grain). The section is marked with a dot when any of its effects is on.

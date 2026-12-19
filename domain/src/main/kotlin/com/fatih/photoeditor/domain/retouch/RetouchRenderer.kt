@@ -56,11 +56,21 @@ object RetouchRenderer {
             val xs = FloatArray(piece.size) { piece[it].x * w }
             val ys = FloatArray(piece.size) { piece[it].y * h }
             val mask = StrokeMask(xs, ys, radiusPx, w, h)
-            runMask(surface, op, mask, scale, strength, 0f, banded = false, piecePixels, checkCancelled)
+            runMask(
+                surface, op, mask, scale, strength, 0f, banded = false, piecePixels, checkCancelled,
+                centersX = xs, centersY = ys, brushRadius = radiusPx,
+            )
         }
     }
 
-    private fun haloFor(tool: RetouchTool, scale: Float, strength: Float, core: PixelRect, faceSize: Float): Int = when (tool) {
+    private fun haloFor(
+        tool: RetouchTool,
+        scale: Float,
+        strength: Float,
+        core: PixelRect,
+        faceSize: Float,
+        brushRadius: Float,
+    ): Int = when (tool) {
         RetouchTool.SMOOTH -> SkinTools.smoothHalo(scale, strength)
         RetouchTool.WRINKLE -> SkinTools.wrinkleHalo(scale)
         RetouchTool.TEETH -> 1
@@ -69,6 +79,14 @@ object RetouchRenderer {
         RetouchTool.FACE -> SkinTools.faceHalo(scale, strength, faceSize)
         RetouchTool.CLONE, RetouchTool.DODGE, RetouchTool.BURN, RetouchTool.LIP_TINT, RetouchTool.BLUSH -> 1
         RetouchTool.BLEMISH, RetouchTool.HEAL, RetouchTool.ERASER -> PatchTools.healHalo(max(core.width, core.height))
+        RetouchTool.SKIN_TONE -> SkinTools.chromaRadius(2f * brushRadius) + 2
+        RetouchTool.HAIR -> SkinTools.smoothHalo(scale, strength)
+        RetouchTool.BRIGHTEN -> 1
+        RetouchTool.HIDE_FACE -> ShapeTools.mosaicBlock(scale, strength) + 1
+        RetouchTool.SHRINK, RetouchTool.GROW -> ShapeTools.warpHalo(brushRadius)
+        RetouchTool.PUSH -> ShapeTools.pushHalo(brushRadius)
+        RetouchTool.TWIRL_CW, RetouchTool.TWIRL_CCW -> ShapeTools.twirlHalo(brushRadius)
+        RetouchTool.RESTORE -> 1
     }
 
     /**
@@ -85,12 +103,15 @@ object RetouchRenderer {
         banded: Boolean,
         piecePixels: Int,
         checkCancelled: () -> Unit,
+        centersX: FloatArray? = null,
+        centersY: FloatArray? = null,
+        brushRadius: Float = 0f,
     ) {
         val w = surface.width
         val h = surface.height
         val b = mask.bounds
         if (b.width <= 0 || b.height <= 0) return
-        val halo = haloFor(op.tool, scale, strength, b, faceSize)
+        val halo = haloFor(op.tool, scale, strength, b, faceSize, brushRadius)
         val bufferWidth = min(w, b.right + halo) - max(0, b.left - halo)
         val minBand = max(halo, 16)
         val bandRows = if (!banded) b.height else max(minBand, piecePixels / max(1, bufferWidth) - 2 * halo)
@@ -151,7 +172,17 @@ object RetouchRenderer {
             } else {
                 null
             }
-            val region = Region(bw, bh, pixels, cover, scale, strength, source)
+            val centers = if (centersX != null && centersY != null) {
+                FloatArray(centersX.size * 2).also {
+                    for (k in centersX.indices) {
+                        it[2 * k] = centersX[k] - bufLeft
+                        it[2 * k + 1] = centersY[k] - bufTop
+                    }
+                }
+            } else {
+                null
+            }
+            val region = Region(bw, bh, pixels, cover, scale, strength, source, centers, brushRadius)
             when (op.tool) {
                 RetouchTool.SMOOTH -> SkinTools.smooth(region)
                 RetouchTool.WRINKLE -> SkinTools.wrinkle(region)
@@ -165,6 +196,16 @@ object RetouchRenderer {
                 RetouchTool.LIP_TINT -> DetailTools.lipTint(region)
                 RetouchTool.BLUSH -> DetailTools.blush(region)
                 RetouchTool.BLEMISH, RetouchTool.HEAL, RetouchTool.ERASER -> PatchTools.heal(region)
+                RetouchTool.SKIN_TONE -> ColorTools.skinTone(region, 2f * brushRadius)
+                RetouchTool.HAIR -> ColorTools.hair(region)
+                RetouchTool.BRIGHTEN -> ColorTools.brighten(region)
+                RetouchTool.HIDE_FACE -> ShapeTools.hideFace(region)
+                RetouchTool.SHRINK -> ShapeTools.warp(region, shrink = true)
+                RetouchTool.GROW -> ShapeTools.warp(region, shrink = false)
+                RetouchTool.PUSH -> ShapeTools.push(region)
+                RetouchTool.TWIRL_CW -> ShapeTools.twirl(region, clockwise = true)
+                RetouchTool.TWIRL_CCW -> ShapeTools.twirl(region, clockwise = false)
+                RetouchTool.RESTORE -> Unit
             }
 
             val result = IntArray(core.width * core.height)

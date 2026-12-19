@@ -22,6 +22,7 @@ import com.fatih.photoeditor.domain.model.Layers
 import com.fatih.photoeditor.domain.model.MaskOp
 import com.fatih.photoeditor.domain.model.Retouch
 import com.fatih.photoeditor.domain.model.RetouchOp
+import com.fatih.photoeditor.domain.model.RetouchPoint
 
 /** A crop being edited but not yet applied. */
 data class CropDraft(val rect: CropRect, val aspect: AspectRatio = AspectRatio.FREE)
@@ -101,6 +102,17 @@ sealed interface EditAction {
      * Ignored when the limits of [Retouch] are reached; check [Retouch.canAdd] to tell the person.
      */
     data class AddRetouch(val op: RetouchOp) : EditAction
+
+    /**
+     * The restore brush of "Bentuk ulang": every reshaping step it touches is taken away, as one undo
+     * step. [radius] is a fraction of the longer side of a photo [width] by [height].
+     */
+    data class RestoreReshape(
+        val points: List<RetouchPoint>,
+        val radius: Float,
+        val width: Int,
+        val height: Int,
+    ) : EditAction
 
     /** All retouching removed as one undo step; everything else is kept. */
     data object ResetRetouch : EditAction
@@ -269,6 +281,10 @@ data class EditorDocument(
         EditAction.FilterStrengthCommit -> commitFilterStrength()
         is EditAction.AddRetouch ->
             if (state.retouch.canAdd(action.op)) commit(state.copy(retouch = state.retouch.plus(action.op))) else this
+        is EditAction.RestoreReshape -> {
+            val next = state.retouch.withoutReshapeNear(action.points, action.radius, action.width, action.height)
+            if (next == state.retouch) this else commit(state.copy(retouch = next))
+        }
         EditAction.ResetRetouch ->
             if (state.retouch.isNone) this else commit(state.copy(retouch = Retouch.None))
         is EditAction.AddLayer -> addLayer(action.source)
@@ -375,6 +391,7 @@ data class EditorDocument(
             is EditAction.FilterStrengthLive,
             EditAction.FilterStrengthCommit,
             is EditAction.AddRetouch,
+            is EditAction.RestoreReshape,
             EditAction.ResetRetouch,
             is EditAction.AddLayer,
             is EditAction.DuplicateLayer,

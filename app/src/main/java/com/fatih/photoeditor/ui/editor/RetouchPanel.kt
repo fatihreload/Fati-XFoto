@@ -108,6 +108,12 @@ class RetouchSelection internal constructor(
             RetouchTool.ERASER -> 30
             RetouchTool.DODGE, RetouchTool.BURN -> 24
             RetouchTool.LIP_TINT, RetouchTool.BLUSH -> 18
+            RetouchTool.SKIN_TONE -> 40
+            RetouchTool.HAIR -> 35
+            RetouchTool.BRIGHTEN -> 30
+            RetouchTool.HIDE_FACE -> 35
+            RetouchTool.PUSH, RetouchTool.TWIRL_CW, RetouchTool.TWIRL_CCW, RetouchTool.RESTORE -> 40
+            RetouchTool.SHRINK, RetouchTool.GROW -> 40
         }
 
         fun defaultStrength(tool: RetouchTool): Int = when (tool) {
@@ -117,6 +123,13 @@ class RetouchSelection internal constructor(
             RetouchTool.BLEMISH, RetouchTool.CLONE, RetouchTool.HEAL, RetouchTool.ERASER -> 100
             RetouchTool.DODGE, RetouchTool.BURN -> 55
             RetouchTool.LIP_TINT, RetouchTool.BLUSH -> 45
+            RetouchTool.SKIN_TONE, RetouchTool.HAIR -> 50
+            RetouchTool.BRIGHTEN -> 50
+            RetouchTool.HIDE_FACE -> 60
+            RetouchTool.PUSH -> 60
+            RetouchTool.TWIRL_CW, RetouchTool.TWIRL_CCW -> 50
+            RetouchTool.RESTORE -> 100
+            RetouchTool.SHRINK, RetouchTool.GROW -> 50
         }
     }
 }
@@ -182,17 +195,19 @@ fun RetouchPanel(
                     onFinish = {},
                 )
             }
-            GradeSlider(
-                label = stringResource(R.string.retouch_strength),
-                description = stringResource(R.string.retouch_strength_description),
-                value = selection.strength,
-                min = RetouchSelection.MIN_STRENGTH,
-                max = 100,
-                valueText = selection.strength.toString(),
-                snapToZero = false,
-                onLive = { selection.strength = it },
-                onFinish = {},
-            )
+            if (tool != RetouchTool.RESTORE) {
+                GradeSlider(
+                    label = stringResource(R.string.retouch_strength),
+                    description = stringResource(R.string.retouch_strength_description),
+                    value = selection.strength,
+                    min = RetouchSelection.MIN_STRENGTH,
+                    max = 100,
+                    valueText = selection.strength.toString(),
+                    snapToZero = false,
+                    onLive = { selection.strength = it },
+                    onFinish = {},
+                )
+            }
             when (tool) {
                 RetouchTool.CLONE, RetouchTool.HEAL -> SourceControls(selection)
                 RetouchTool.FACE -> Button(
@@ -290,6 +305,16 @@ private fun RetouchTool.label(): String = stringResource(
         RetouchTool.BURN -> R.string.retouch_tool_burn
         RetouchTool.LIP_TINT -> R.string.retouch_tool_lip_tint
         RetouchTool.BLUSH -> R.string.retouch_tool_blush
+        RetouchTool.SKIN_TONE -> R.string.retouch_tool_skin_tone
+        RetouchTool.HAIR -> R.string.retouch_tool_hair
+        RetouchTool.BRIGHTEN -> R.string.retouch_tool_brighten
+        RetouchTool.HIDE_FACE -> R.string.retouch_tool_hide_face
+        RetouchTool.SHRINK -> R.string.retouch_tool_shrink
+        RetouchTool.GROW -> R.string.retouch_tool_grow
+        RetouchTool.PUSH -> R.string.retouch_tool_push
+        RetouchTool.TWIRL_CCW -> R.string.retouch_tool_twirl_ccw
+        RetouchTool.TWIRL_CW -> R.string.retouch_tool_twirl_cw
+        RetouchTool.RESTORE -> R.string.retouch_tool_restore
     },
 )
 
@@ -308,6 +333,16 @@ private fun RetouchTool.hint(): Int = when (this) {
     RetouchTool.BURN -> R.string.retouch_hint_burn
     RetouchTool.LIP_TINT -> R.string.retouch_hint_lip_tint
     RetouchTool.BLUSH -> R.string.retouch_hint_blush
+    RetouchTool.SKIN_TONE -> R.string.retouch_hint_skin_tone
+    RetouchTool.HAIR -> R.string.retouch_hint_hair
+    RetouchTool.BRIGHTEN -> R.string.retouch_hint_brighten
+    RetouchTool.HIDE_FACE -> R.string.retouch_hint_hide_face
+    RetouchTool.SHRINK -> R.string.retouch_hint_shrink
+    RetouchTool.GROW -> R.string.retouch_hint_grow
+    RetouchTool.PUSH -> R.string.retouch_hint_push
+    RetouchTool.TWIRL_CCW -> R.string.retouch_hint_twirl_ccw
+    RetouchTool.TWIRL_CW -> R.string.retouch_hint_twirl_cw
+    RetouchTool.RESTORE -> R.string.retouch_hint_restore
 }
 
 /** The message for [RetouchMessage], shown in a dialog by the editor. */

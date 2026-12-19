@@ -259,6 +259,8 @@ class RetouchRendererTest {
     fun everyToolDoesSomethingToAFaceLikePicture() {
         for (o in everyTool(0.5f, 0.5f)) {
             if (o.tool == RetouchTool.ACNE) continue // nothing on this picture is a spot
+            if (o.tool == RetouchTool.PUSH || o.tool == RetouchTool.RESTORE) continue // a tap has no direction; restore is not drawn
+            if (o.tool == RetouchTool.HAIR) continue // hair is anything that is not skin; this picture is all skin
             val s = faceLike()
             val before = s.pixels.copyOf()
             RetouchRenderer.applyOp(s, o)

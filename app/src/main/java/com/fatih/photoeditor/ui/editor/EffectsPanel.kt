@@ -53,7 +53,15 @@ import com.fatih.photoeditor.engine.FilterThumbnails
 
 enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN }
 
-/** Which section of the Effects tab is open; kept across rotation. */
+/** What the Filter tab holds: the filters, nothing else. */
+val FILTER_TAB_SECTIONS = listOf(EffectsSection.FILTER)
+
+/** What the Effect tab holds: the creative effects, then detail, vignette and grain. */
+val EFFECTS_TAB_SECTIONS = listOf(
+    EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
+)
+
+/** Which section of the Effect tab is open; kept across rotation. */
 class EffectsSelection internal constructor(private val sectionState: MutableIntState) {
     var section: EffectsSection
         get() = EffectsSection.entries[sectionState.intValue.coerceIn(0, EffectsSection.entries.lastIndex)]
@@ -87,12 +95,13 @@ private val CARD_WIDTH = 76.dp
 private const val LANDSCAPE_COLUMNS = 3
 
 /**
- * The Effects tab: filters, creative effects, then detail, vignette and grain. Portrait: at most [maxHeight] tall
+ * The Filter tab ([FILTER_TAB_SECTIONS]) and the Effect tab ([EFFECTS_TAB_SECTIONS]). Portrait: at most [maxHeight] tall
  * and scrolling inside, so it never takes the photo's space. Landscape: fills the side panel.
  *
  * @param effects what the sliders show (a value being dragged included)
  * @param filter the chosen filter with the strength being dragged, or null
  * @param thumbnails small pictures of every filter; null while they are made, then cards show names only
+ * @param sections the sections this tab shows; a chip row appears only when there are several
  */
 @Composable
 fun EffectsPanel(
@@ -103,12 +112,14 @@ fun EffectsPanel(
     onAction: (EditAction) -> Unit,
     landscape: Boolean,
     maxHeight: Dp,
+    sections: List<EffectsSection> = EffectsSection.entries,
 ) {
     val sizing = if (landscape) Modifier.fillMaxSize() else Modifier.heightIn(max = maxHeight)
+    val current = if (selection.section in sections) selection.section else sections.first()
     Column(modifier = sizing.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp)) {
-        ChipRow(
-            items = EffectsSection.entries,
-            selected = selection.section,
+        if (sections.size > 1) ChipRow(
+            items = sections,
+            selected = current,
             label = { section ->
                 val edited = when (section) {
                     EffectsSection.FILTER -> filter != null
@@ -122,7 +133,7 @@ fun EffectsPanel(
             onSelect = { selection.section = it },
         )
         Spacer(Modifier.size(4.dp))
-        when (selection.section) {
+        when (current) {
             EffectsSection.FILTER -> FilterSection(filter, thumbnails, onAction, landscape)
             EffectsSection.EFFECT ->
                 EffectSliders(effects, EFFECT_KINDS, hint = stringResource(R.string.fx_effect_hint), onAction = onAction)

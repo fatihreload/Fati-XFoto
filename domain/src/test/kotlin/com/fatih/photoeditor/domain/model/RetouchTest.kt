@@ -30,7 +30,7 @@ class RetouchTest {
     fun everyToolHasItsOwnSavedName() {
         val ids = RetouchTool.entries.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertEquals(14, ids.size)
+        assertEquals(24, ids.size)
     }
 
     @Test
@@ -43,7 +43,7 @@ class RetouchTest {
     fun theSavedNamesAreFixedForever() {
         assertEquals(
             listOf("smooth", "acne", "blemish", "wrinkle", "teeth", "eyes", "face", "clone", "heal", "eraser",
-                "dodge", "burn", "lip_tint", "blush"),
+                "dodge", "burn", "lip_tint", "blush", "skin_tone", "hair", "brighten", "hide_face", "push", "twirl_ccw", "twirl_cw", "shrink", "grow", "restore"),
             RetouchTool.entries.map { it.id },
         )
     }

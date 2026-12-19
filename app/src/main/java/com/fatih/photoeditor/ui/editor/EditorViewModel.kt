@@ -463,6 +463,10 @@ class EditorViewModel(
         val upright = points.map { NormalizedGeometry.toUpright(orientation, it.x, it.y) }
         val line = StrokeSimplifier.simplify(upright, radius, width, height)
         if (line.isEmpty()) return
+        if (tool == RetouchTool.RESTORE) {
+            onAction(EditAction.RestoreReshape(line, radius, width, height))
+            return
+        }
 
         val offset: RetouchPoint? = when {
             !tool.usesSource -> null

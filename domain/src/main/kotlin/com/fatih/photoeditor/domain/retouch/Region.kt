@@ -10,6 +10,8 @@ package com.fatih.photoeditor.domain.retouch
  *   are fractions of it, which is what makes the preview and the export agree
  * @property strength the strength chosen by the person, 0..1
  * @property source for tools that copy: the pixels the copy comes from, lined up with [pixels]
+ * @property centers for tools that move pixels: the stroke points as x,y pairs in buffer pixels
+ * @property brushRadius the brush radius in pixels, for the same tools
  */
 internal class Region(
     val width: Int,
@@ -19,6 +21,8 @@ internal class Region(
     val scale: Float,
     val strength: Float,
     val source: IntArray? = null,
+    val centers: FloatArray? = null,
+    val brushRadius: Float = 0f,
 ) {
     val out: IntArray = pixels.copyOf()
 

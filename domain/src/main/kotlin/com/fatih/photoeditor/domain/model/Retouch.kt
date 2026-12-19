@@ -22,7 +22,22 @@ enum class RetouchTool(val id: String, val usesSource: Boolean) {
     BURN("burn", false),
     LIP_TINT("lip_tint", false),
     BLUSH("blush", false),
+    SKIN_TONE("skin_tone", false),
+    HAIR("hair", false),
+    BRIGHTEN("brighten", false),
+    HIDE_FACE("hide_face", false),
+    PUSH("push", false),
+    TWIRL_CCW("twirl_ccw", false),
+    TWIRL_CW("twirl_cw", false),
+    SHRINK("shrink", false),
+    GROW("grow", false),
+    /** Takes reshaping back under the brush; it is never saved as a step of its own. */
+    RESTORE("restore", false),
     ;
+
+    /** Whether this tool moves pixels around (the "Bentuk ulang" tools). */
+    val isReshape: Boolean
+        get() = this == PUSH || this == TWIRL_CCW || this == TWIRL_CW || this == SHRINK || this == GROW
 
     companion object {
         fun fromId(id: String): RetouchTool? = entries.firstOrNull { it.id == id }
@@ -140,6 +155,26 @@ data class Retouch(val ops: List<RetouchOp> = emptyList()) {
         ops.size < MAX_OPS && totalPoints + op.points.size <= MAX_TOTAL_POINTS
 
     fun plus(op: RetouchOp): Retouch = if (canAdd(op)) Retouch(ops + op) else this
+
+    /**
+     * Takes away every reshaping step ([RetouchTool.isReshape]) that the restoring brush touches: a
+     * step is touched when one of its points is within the two brushes' reach of one of [points].
+     * [radius] is a fraction of the longer side of a photo [width] by [height].
+     */
+    fun withoutReshapeNear(points: List<RetouchPoint>, radius: Float, width: Int, height: Int): Retouch {
+        if (points.isEmpty() || width <= 0 || height <= 0) return this
+        val long = maxOf(width, height).toFloat()
+        val kept = ops.filterNot { op ->
+            op.tool.isReshape && op.points.any { a ->
+                points.any { b ->
+                    val dx = (a.x - b.x) * width / long
+                    val dy = (a.y - b.y) * height / long
+                    kotlin.math.hypot(dx, dy) <= radius + op.radius * 0.5f
+                }
+            }
+        }
+        return if (kept.size == ops.size) this else Retouch(kept)
+    }
 
     companion object {
         const val MAX_OPS = 120

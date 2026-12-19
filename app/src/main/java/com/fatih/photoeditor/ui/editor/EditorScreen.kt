@@ -545,7 +545,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
+private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, FILTER, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
 
 @Composable
 private fun Controls(
@@ -573,6 +573,7 @@ private fun Controls(
         draft != null -> PanelMode.CROP
         tab == EditorTab.ADJUST -> PanelMode.ADJUST
         tab == EditorTab.COLOR -> PanelMode.COLOR
+        tab == EditorTab.FILTER -> PanelMode.FILTER
         tab == EditorTab.EFFECTS -> PanelMode.EFFECTS
         tab == EditorTab.RETOUCH -> PanelMode.RETOUCH
         tab == EditorTab.LAYERS -> PanelMode.LAYERS
@@ -604,6 +605,16 @@ private fun Controls(
                 landscape = landscape,
                 maxHeight = panelMaxHeight,
             )
+            PanelMode.FILTER -> EffectsPanel(
+                effects = document.effectiveEffects,
+                filter = document.effectiveFilter,
+                thumbnails = filterThumbnails,
+                selection = effectsSelection,
+                onAction = onAction,
+                landscape = landscape,
+                maxHeight = panelMaxHeight,
+                sections = FILTER_TAB_SECTIONS,
+            )
             PanelMode.EFFECTS -> EffectsPanel(
                 effects = document.effectiveEffects,
                 filter = document.effectiveFilter,
@@ -612,6 +623,7 @@ private fun Controls(
                 onAction = onAction,
                 landscape = landscape,
                 maxHeight = panelMaxHeight,
+                sections = EFFECTS_TAB_SECTIONS,
             )
             PanelMode.RETOUCH -> RetouchPanel(
                 selection = retouchSelection,

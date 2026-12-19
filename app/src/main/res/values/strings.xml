@@ -161,7 +161,8 @@
     <string name="lut_builtin_mono">Hitam putih</string>
 
     <!-- Stage 4: filters and effects -->
-    <string name="tab_effects">Detail &amp; Effects</string>
+    <string name="tab_filter">Filter</string>
+    <string name="tab_effects">Effect</string>
     <string name="fx_section_filter">Filter</string>
     <string name="fx_section_effect">Effect</string>
     <string name="fx_section_detail">Detail</string>
@@ -263,6 +264,26 @@
     <string name="retouch_tool_burn">Gelapkan (Burn)</string>
     <string name="retouch_tool_lip_tint">Warna bibir</string>
     <string name="retouch_tool_blush">Blush / perona pipi</string>
+    <string name="retouch_tool_skin_tone">Warna kulit</string>
+    <string name="retouch_tool_hair">Rambut</string>
+    <string name="retouch_tool_brighten">Terangi</string>
+    <string name="retouch_tool_hide_face">Sembunyikan wajah</string>
+    <string name="retouch_tool_shrink">Susutkan</string>
+    <string name="retouch_tool_grow">Kembangkan</string>
+    <string name="retouch_hint_skin_tone">Gosok kulit untuk meratakan warna dan memberi tone yang lebih cerah dan hangat. Hanya warna kulit yang berubah.</string>
+    <string name="retouch_hint_hair">Gosok rambut untuk merapikan rambut yang kusut, menambah warna dan kilau. Kulit tidak ikut berubah.</string>
+    <string name="retouch_hint_brighten">Gosok area gelap untuk menerangi bayangan, seperti lampu pengisi. Area yang sudah terang tidak berubah.</string>
+    <string name="retouch_hint_hide_face">Gosok wajah untuk menyamarkannya dengan mosaik. Semakin tinggi kekuatan, semakin besar kotaknya.</string>
+    <string name="retouch_hint_shrink">Bentuk ulang: gosok tepi wajah, rahang, atau badan untuk menyusutkan bentuknya. Mulailah dengan kekuatan rendah.</string>
+    <string name="retouch_hint_grow">Bentuk ulang: gosok mata, bibir, atau bagian lain untuk mengembangkannya. Mulailah dengan kekuatan rendah.</string>
+    <string name="retouch_tool_push">Ubah bentuk</string>
+    <string name="retouch_tool_twirl_ccw">Putar berlawanan jarum jam</string>
+    <string name="retouch_tool_twirl_cw">Putar searah jarum jam</string>
+    <string name="retouch_tool_restore">Pulihkan</string>
+    <string name="retouch_hint_push">Bentuk ulang: seret jari untuk menggeser gambar ke arah seretan, misalnya merapikan garis rahang atau pinggang.</string>
+    <string name="retouch_hint_twirl_ccw">Bentuk ulang: sentuh atau gosok untuk memutar gambar berlawanan arah jarum jam.</string>
+    <string name="retouch_hint_twirl_cw">Bentuk ulang: sentuh atau gosok untuk memutar gambar searah jarum jam.</string>
+    <string name="retouch_hint_restore">Gosok bagian yang sudah dibentuk ulang untuk mengembalikannya ke bentuk asli. Seluruh langkah bentuk ulang yang tersentuh dibatalkan.</string>
     <string name="retouch_hint_dodge">Gosok area untuk menerangkan midtone secara lembut. Highlight dan bayangan pekat lebih terlindungi.</string>
     <string name="retouch_hint_burn">Gosok area untuk menggelapkan midtone secara lokal tanpa langsung menghancurkan detail bayangan.</string>
     <string name="retouch_hint_lip_tint">Gosok area bibir untuk menambahkan rona merah muda secara halus. Hasil bergantung pada warna asli foto.</string>
