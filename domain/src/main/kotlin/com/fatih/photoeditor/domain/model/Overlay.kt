@@ -19,6 +19,20 @@ enum class OverlayKind(val id: String) {
     BUBBLES("bubbles"),
     DUST("dust"),
     FOG("fog"),
+    STARS("stars"),
+    METEOR("meteor"),
+    LIGHTNING("lightning"),
+    RAINBOW("rainbow"),
+    RAYS("rays"),
+    FLARE("flare"),
+    FIREWORKS("fireworks"),
+    BALLOONS("balloons"),
+    BUTTERFLIES("butterflies"),
+    FEATHERS("feathers"),
+    CLOUDS("clouds"),
+    CRYSTALS("crystals"),
+    NOTES("notes"),
+    LANTERNS("lanterns"),
     ;
 
     companion object {

@@ -444,6 +444,20 @@ private val OVERLAY_LOOKS: Map<OverlayKind, OverlayLook> = mapOf(
     OverlayKind.BUBBLES to OverlayLook("💭", R.string.fxo_bubbles, Color(0xFF123A4A), Color(0xFF7FD0E8)),
     OverlayKind.DUST to OverlayLook("🌟", R.string.fxo_dust, Color(0xFF3A2E10), Color(0xFFE8C860)),
     OverlayKind.FOG to OverlayLook("🌫️", R.string.fxo_fog, Color(0xFF4A5560), Color(0xFFD5DCE3)),
+    OverlayKind.STARS to OverlayLook("⭐", R.string.fxo_stars, Color(0xFF0B1030), Color(0xFF3A4A8A)),
+    OverlayKind.METEOR to OverlayLook("🌠", R.string.fxo_meteor, Color(0xFF0D1030), Color(0xFF5A4A9A)),
+    OverlayKind.LIGHTNING to OverlayLook("⚡", R.string.fxo_lightning, Color(0xFF0E1420), Color(0xFF3A5A8A)),
+    OverlayKind.RAINBOW to OverlayLook("🌈", R.string.fxo_rainbow, Color(0xFF2A4A7A), Color(0xFFE8A0C0)),
+    OverlayKind.RAYS to OverlayLook("🌤️", R.string.fxo_rays, Color(0xFF3A5A7A), Color(0xFFF5D88A)),
+    OverlayKind.FLARE to OverlayLook("🔆", R.string.fxo_flare, Color(0xFF2A2030), Color(0xFFFFB870)),
+    OverlayKind.FIREWORKS to OverlayLook("🎆", R.string.fxo_fireworks, Color(0xFF0A0A24), Color(0xFF7A3A9A)),
+    OverlayKind.BALLOONS to OverlayLook("🎈", R.string.fxo_balloons, Color(0xFF1A3A6A), Color(0xFFFF8A8A)),
+    OverlayKind.BUTTERFLIES to OverlayLook("🦋", R.string.fxo_butterflies, Color(0xFF1A4A3A), Color(0xFF7FD0E8)),
+    OverlayKind.FEATHERS to OverlayLook("🕊️", R.string.fxo_feathers, Color(0xFF3A4A6A), Color(0xFFE8EEF8)),
+    OverlayKind.CLOUDS to OverlayLook("☁️", R.string.fxo_clouds, Color(0xFF2A5A9A), Color(0xFFC8DCF2)),
+    OverlayKind.CRYSTALS to OverlayLook("🧊", R.string.fxo_crystals, Color(0xFF1A3A5A), Color(0xFFA8D8F0)),
+    OverlayKind.NOTES to OverlayLook("🎵", R.string.fxo_notes, Color(0xFF2A2A4A), Color(0xFFE8A0D0)),
+    OverlayKind.LANTERNS to OverlayLook("🏮", R.string.fxo_lanterns, Color(0xFF3A0A10), Color(0xFFE8602A)),
 )
 
 /**

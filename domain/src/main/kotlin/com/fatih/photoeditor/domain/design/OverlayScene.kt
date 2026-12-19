@@ -40,6 +40,20 @@ object OverlayScene {
             OverlayKind.BUBBLES -> b.bubbles()
             OverlayKind.DUST -> b.dust()
             OverlayKind.FOG -> b.fog()
+            OverlayKind.STARS -> b.stars()
+            OverlayKind.METEOR -> b.meteor()
+            OverlayKind.LIGHTNING -> b.lightning()
+            OverlayKind.RAINBOW -> b.rainbow()
+            OverlayKind.RAYS -> b.rays()
+            OverlayKind.FLARE -> b.flare()
+            OverlayKind.FIREWORKS -> b.fireworks()
+            OverlayKind.BALLOONS -> b.balloons()
+            OverlayKind.BUTTERFLIES -> b.butterflies()
+            OverlayKind.FEATHERS -> b.feathers()
+            OverlayKind.CLOUDS -> b.clouds()
+            OverlayKind.CRYSTALS -> b.crystals()
+            OverlayKind.NOTES -> b.notes()
+            OverlayKind.LANTERNS -> b.lanterns()
         }
         return b.ops
     }
@@ -98,6 +112,68 @@ object OverlayScene {
         b.build()
     }
 
+    private val STAR5: PathData = run {
+        val xy = FloatArray(20)
+        for (i in 0 until 10) {
+            val radius = if (i % 2 == 0) 1f else 0.42f
+            val angle = -PI / 2 + i * PI / 5
+            xy[i * 2] = (radius * cos(angle)).toFloat()
+            xy[i * 2 + 1] = (radius * sin(angle)).toFloat()
+        }
+        PathBuilder().polygon(*xy).build()
+    }
+
+    /** A snow crystal: six arms, each with two small side branches. */
+    private val CRYSTAL_FANCY: PathData = run {
+        val b = PathBuilder()
+        for (i in 0 until 6) {
+            val a = i * PI / 3
+            b.moveTo(0f, 0f).lineTo(cos(a).toFloat(), sin(a).toFloat())
+            for ((t, len) in listOf(0.55 to 0.3, 0.8 to 0.18)) {
+                val px = (cos(a) * t).toFloat()
+                val py = (sin(a) * t).toFloat()
+                for (side in intArrayOf(-1, 1)) {
+                    val branch = a + side * PI / 3.6
+                    b.moveTo(px, py).lineTo(px + (cos(branch) * len).toFloat(), py + (sin(branch) * len).toFloat())
+                }
+            }
+        }
+        b.build()
+    }
+
+    /** The upper half of a circle, as a line to stroke. */
+    private val HALF_RING: PathData = PathBuilder()
+        .moveTo(-1f, 0f)
+        .cubicTo(-1f, -0.5523f, -0.5523f, -1f, 0f, -1f)
+        .cubicTo(0.5523f, -1f, 1f, -0.5523f, 1f, 0f)
+        .build()
+
+    private val LINE: PathData = PathBuilder().moveTo(0f, 0f).lineTo(1f, 0f).build()
+    private val HANG_LINE: PathData = PathBuilder().moveTo(0f, 0f).lineTo(0f, -1f).build()
+    private val STRING: PathData = PathBuilder().moveTo(0f, 0f).quadTo(0.5f, 0.35f, 0f, 0.7f).quadTo(-0.5f, 1.05f, 0f, 1.4f).build()
+    private val KNOT: PathData = PathBuilder().polygon(0f, -1f, 1f, 1f, -1f, 1f).build()
+
+    private val WINGS: PathData = PathBuilder()
+        .oval(-0.55f, -0.3f, 0.55f, 0.45f)
+        .oval(0.55f, -0.3f, 0.55f, 0.45f)
+        .oval(-0.45f, 0.4f, 0.38f, 0.32f)
+        .oval(0.45f, 0.4f, 0.38f, 0.32f)
+        .build()
+    private val BODY: PathData = PathBuilder().oval(0f, 0.05f, 0.07f, 0.6f).build()
+
+    private val NOTE: PathData = PathBuilder()
+        .oval(-0.2f, 0.75f, 0.36f, 0.25f)
+        .rect(0.1f, -0.9f, 0.2f, 0.75f)
+        .moveTo(0.2f, -0.9f)
+        .cubicTo(0.6f, -0.7f, 0.75f, -0.4f, 0.5f, -0.1f)
+        .cubicTo(0.65f, -0.45f, 0.45f, -0.65f, 0.2f, -0.6f)
+        .close()
+        .build()
+
+    private val LANTERN_BODY: PathData = PathBuilder().roundRect(-0.75f, -1f, 0.75f, 1f, 0.5f).build()
+    private val LANTERN_CAP: PathData = PathBuilder().rect(-0.45f, -1.18f, 0.45f, -0.98f).rect(-0.45f, 0.98f, 0.45f, 1.18f).build()
+    private val TASSEL: PathData = PathBuilder().rect(-0.05f, 1.18f, 0.05f, 2.0f).build()
+
     private fun rgb(value: Int): Int = (0xFF shl 24) or value
 
     private class Builder(val w: Float, val h: Float, val amount: Int, val rnd: Random) {
@@ -151,6 +227,12 @@ object OverlayScene {
 
         fun tint(color: Int, opacity: Float) {
             add(SQUARE, 0f, 0f, w, h, 0f, color, opacity)
+        }
+
+        /** A straight line from ([x], [y]) at [angle] for [length], as a stroked path. */
+        fun line(x: Float, y: Float, angle: Float, length: Float, width: Float, color: Int, opacity: Float) {
+            if (length <= 0f) return
+            add(LINE, x, y, length, length, angle, null, opacity, stroke = color, strokeWidth = width / length)
         }
 
         // -- Kinds ---------------------------------------------------------------------------------
@@ -288,6 +370,250 @@ object OverlayScene {
                 } else {
                     add(CIRCLE, x(), y(), r, r, 0f, color, between(0.35f, 0.9f))
                 }
+            }
+        }
+
+        fun stars() {
+            val colors = intArrayOf(rgb(0xFFFFFF), rgb(0xFFF4C2), rgb(0xD8E6FF))
+            repeat(count(70)) {
+                val r = long * between(0.002f, 0.0075f)
+                val cx = x()
+                val cy = y()
+                val color = pick(colors)
+                if (rnd.nextFloat() < 0.2f) {
+                    add(STAR4, cx, cy, r * 2.2f, r * 2.2f, 0f, color, between(0.7f, 1f))
+                } else {
+                    add(STAR5, cx, cy, r, r, between(-0.4f, 0.4f), color, between(0.55f, 1f))
+                }
+            }
+        }
+
+        fun meteor() {
+            repeat(count(6)) {
+                val head = between(0.15f, 0.9f) * w
+                val headY = between(0.05f, 0.6f) * h
+                val width = long * between(0.0018f, 0.0035f)
+                val length = long * between(0.09f, 0.22f)
+                // The star flies down and to the left; its tail trails up and to the right.
+                val angle = between(2.2f, 2.7f)
+                val steps = 6
+                for (k in 0 until steps) {
+                    val from = length * k / steps
+                    val seg = length / steps
+                    val fade = 1f - k.toFloat() / steps
+                    val px = head - cos(angle) * from
+                    val py = headY - sin(angle) * from
+                    line(px, py, angle + PI.toFloat(), seg * 1.05f, width * (0.3f + 0.7f * fade), rgb(0xFFFFFF), 0.9f * fade * fade)
+                }
+                softDot(head, headY, width * 1.4f, rgb(0xFFFFFF), 0.95f, layers = 3)
+            }
+        }
+
+        fun lightning() {
+            tint(rgb(0x0A1020), 0.18f * amount / 100f)
+            tint(rgb(0xFFFFFF), 0.04f)
+            repeat(count(2).coerceAtMost(4)) {
+                val b = PathBuilder()
+                var px = between(0.15f, 0.85f) * w
+                var py = 0f
+                b.moveTo(px, py)
+                val endY = between(0.45f, 0.8f) * h
+                val steps = rnd.nextInt(9, 14)
+                val branches = ArrayList<FloatArray>()
+                for (i in 1..steps) {
+                    val nx = px + between(-0.05f, 0.05f) * long
+                    val ny = endY * i / steps
+                    b.lineTo(nx, ny)
+                    if (rnd.nextFloat() < 0.25f && i < steps - 2) {
+                        branches += floatArrayOf(nx, ny, nx + between(-0.12f, 0.12f) * long, ny + between(0.04f, 0.12f) * long)
+                    }
+                    px = nx
+                    py = ny
+                }
+                for (br in branches) b.moveTo(br[0], br[1]).lineTo(br[2], br[3])
+                val path = b.build()
+                for ((width, opacity, color) in listOf(
+                    Triple(long * 0.022f, 0.16f, rgb(0xBFD8FF)),
+                    Triple(long * 0.008f, 0.38f, rgb(0xD8E8FF)),
+                    Triple(long * 0.0024f, 0.97f, rgb(0xFFFFFF)),
+                )) {
+                    ops += PathOp(place(0f, 0f, 1f, 1f, 0f), opacity, path, null, color, width)
+                }
+            }
+        }
+
+        fun rainbow() {
+            val colors = intArrayOf(
+                rgb(0xFF5252), rgb(0xFF9800), rgb(0xFFEB3B), rgb(0x66BB6A), rgb(0x42A5F5), rgb(0x5C6BC0), rgb(0xAB47BC),
+            )
+            val cy = h * between(0.9f, 1.0f)
+            val outer = minOf(w * 0.55f, cy * 0.92f)
+            val cx = w * between(0.4f, 0.6f)
+            val band = outer * 0.05f
+            val opacity = 0.2f + 0.35f * amount / 100f
+            for ((i, color) in colors.withIndex()) {
+                val radius = outer - i * band
+                add(HALF_RING, cx, cy, radius, radius, 0f, null, opacity, stroke = color, strokeWidth = band * 1.05f / radius)
+            }
+        }
+
+        fun rays() {
+            val fromRight = rnd.nextBoolean()
+            val ox = if (fromRight) w * between(0.8f, 1f) else w * between(0f, 0.2f)
+            val oy = -h * 0.05f
+            val reach = long * 1.8f
+            val boost = 0.5f + amount / 100f
+            repeat(count(7)) {
+                var a = between(0.45f, 1.35f)
+                if (fromRight) a = PI.toFloat() - a
+                val half = between(0.018f, 0.05f)
+                val path = PathBuilder().polygon(
+                    ox, oy,
+                    ox + reach * cos(a - half), oy + reach * sin(a - half),
+                    ox + reach * cos(a + half), oy + reach * sin(a + half),
+                ).build()
+                ops += PathOp(place(0f, 0f, 1f, 1f, 0f), (between(0.05f, 0.14f) * boost).coerceAtMost(1f), path, rgb(0xFFF3C4))
+            }
+            softDot(ox, oy + long * 0.02f, long * 0.07f, rgb(0xFFE9A0), 0.55f, layers = 4)
+        }
+
+        fun flare() {
+            val f = 0.4f + 0.6f * amount / 100f
+            val px = w * between(0.6f, 0.9f)
+            val py = h * between(0.08f, 0.3f)
+            val vx = w / 2f - px
+            val vy = h / 2f - py
+            // A long stretched glint at the source, then glow, rings and discs along the line to the middle.
+            add(CIRCLE, px, py, long * 0.5f, long * 0.004f, 0f, rgb(0xFFFFFF), 0.4f * f)
+            softDot(px, py, long * 0.06f, rgb(0xFFF1B8), 0.75f * f, layers = 5)
+            val colors = intArrayOf(rgb(0x7CFFB2), rgb(0x7CC4FF), rgb(0xFF9CD2), rgb(0xFFC27C))
+            for (t in floatArrayOf(0.3f, 0.55f, 0.8f, 1.1f, 1.5f)) {
+                val r = long * between(0.012f, 0.05f)
+                val color = pick(colors)
+                if (rnd.nextBoolean()) {
+                    add(CIRCLE, px + vx * t, py + vy * t, r, r, 0f, null, 0.5f * f, stroke = color, strokeWidth = 0.14f)
+                } else {
+                    add(CIRCLE, px + vx * t, py + vy * t, r, r, 0f, color, 0.2f * f)
+                }
+            }
+        }
+
+        fun fireworks() {
+            val colors = intArrayOf(rgb(0xFF5252), rgb(0xFFD740), rgb(0x40C4FF), rgb(0x69F0AE), rgb(0xE040FB), rgb(0xFFFFFF))
+            repeat(count(4)) {
+                val cx = between(0.15f, 0.85f) * w
+                val cy = between(0.12f, 0.6f) * h
+                val radius = long * between(0.08f, 0.18f)
+                val color = pick(colors)
+                val width = long * 0.0028f
+                val spokes = 28
+                for (i in 0 until spokes) {
+                    val a = (2 * PI * i / spokes).toFloat() + between(-0.05f, 0.05f)
+                    val inner = radius * between(0.25f, 0.45f)
+                    val outer = radius * between(0.8f, 1f)
+                    line(cx + cos(a) * inner, cy + sin(a) * inner, a, outer - inner, width, color, 0.9f)
+                    add(CIRCLE, cx + cos(a) * outer, cy + sin(a) * outer, width * 1.1f, width * 1.1f, 0f, color, 1f)
+                }
+                softDot(cx, cy, radius * 0.12f, rgb(0xFFFFFF), 0.6f, layers = 3)
+            }
+        }
+
+        fun balloons() {
+            val colors = intArrayOf(rgb(0xFF5252), rgb(0xFFD740), rgb(0x40C4FF), rgb(0x69F0AE), rgb(0xE040FB), rgb(0xFF9100))
+            repeat(count(14)) {
+                val r = long * between(0.02f, 0.05f)
+                val cx = x()
+                val cy = y()
+                val color = pick(colors)
+                val tilt = between(-0.2f, 0.2f)
+                // The string hangs below the knot; the body goes on top of it.
+                add(STRING, cx, cy + r * 1.05f, r * 1.1f, r * 1.1f, tilt, null, 0.7f, stroke = rgb(0xFFFFFF), strokeWidth = long * 0.0014f / (r * 1.1f))
+                add(KNOT, cx, cy + r * 1.05f, r * 0.1f, r * 0.1f, 0f, color, 0.95f)
+                add(CIRCLE, cx, cy, r * 0.8f, r, tilt, color, 0.92f)
+                add(CIRCLE, cx - r * 0.3f, cy - r * 0.4f, r * 0.14f, r * 0.24f, 0.5f, rgb(0xFFFFFF), 0.5f)
+            }
+        }
+
+        fun butterflies() {
+            val colors = intArrayOf(rgb(0xFF8A65), rgb(0xFFD54F), rgb(0x4FC3F7), rgb(0xBA68C8), rgb(0xF06292), rgb(0x81C784))
+            repeat(count(14)) {
+                val r = long * between(0.014f, 0.03f)
+                val cx = x()
+                val cy = y()
+                val angle = between(-0.7f, 0.7f)
+                val flap = between(0.6f, 1f)
+                add(WINGS, cx, cy, r * flap, r, angle, pick(colors), 0.88f)
+                add(BODY, cx, cy, r, r, angle, rgb(0x2B2118), 0.9f)
+            }
+        }
+
+        fun feathers() {
+            val colors = intArrayOf(rgb(0xFFFFFF), rgb(0xFFF3E0), rgb(0xFFE4EC), rgb(0xE3F2FD))
+            repeat(count(26)) {
+                val r = long * between(0.02f, 0.05f)
+                val cx = x()
+                val cy = y()
+                val angle = between(0f, 6.28f)
+                add(LEAF, cx, cy, r * 0.2f, r, angle, pick(colors), between(0.6f, 0.9f))
+                // The shaft down the middle, along the same axis the feather is turned on.
+                line(cx + sin(angle) * r, cy - cos(angle) * r, angle + (PI / 2).toFloat(), r * 2f, long * 0.0011f, rgb(0xFFFFFF), 0.55f)
+            }
+        }
+
+        fun clouds() {
+            val f = 0.5f + amount / 100f
+            repeat(count(7)) {
+                val width = long * between(0.25f, 0.5f)
+                val cx = x()
+                val cy = h * between(0.02f, 0.35f)
+                val pieces = 6
+                val radii = FloatArray(pieces) { k ->
+                    val edge = kotlin.math.abs(k / (pieces - 1f) - 0.5f)
+                    width * between(0.12f, 0.2f) * (1f - edge * 0.8f)
+                }
+                val lifts = FloatArray(pieces) { -radii[it] * between(0f, 0.4f) }
+                for (layer in 0 until 3) {
+                    val grow = 1f + (2 - layer) * 0.25f
+                    for (k in 0 until pieces) {
+                        val dx = (k / (pieces - 1f) - 0.5f) * width
+                        add(CIRCLE, cx + dx, cy + lifts[k], radii[k] * grow, radii[k] * grow * 0.85f, 0f, rgb(0xFFFFFF), (0.05f * (layer + 1) * f).coerceAtMost(1f))
+                    }
+                }
+            }
+        }
+
+        fun crystals() {
+            val white = rgb(0xFFFFFF)
+            repeat(count(26)) {
+                val r = long * between(0.012f, 0.035f)
+                add(CRYSTAL_FANCY, x(), y(), r, r, between(0f, 1.05f), null, between(0.6f, 0.95f), stroke = white, strokeWidth = 0.09f)
+            }
+        }
+
+        fun notes() {
+            val colors = intArrayOf(rgb(0xFFFFFF), rgb(0xFFC1D6), rgb(0xBBDEFB), rgb(0xFFE082))
+            repeat(count(30)) {
+                val r = long * between(0.015f, 0.04f)
+                add(NOTE, x(), y(), r, r, between(-0.6f, 0.6f), pick(colors), between(0.7f, 0.95f))
+            }
+        }
+
+        fun lanterns() {
+            val colors = intArrayOf(rgb(0xE53935), rgb(0xFB8C00), rgb(0xD81B60), rgb(0xF4511E))
+            val gold = rgb(0xFFD54F)
+            repeat(count(12)) {
+                val r = long * between(0.02f, 0.05f)
+                val cx = x()
+                val cy = between(0.06f, 0.6f) * h
+                val color = pick(colors)
+                softDot(cx, cy, r * 1.4f, rgb(0xFFB74D), 0.3f, layers = 3)
+                val hang = cy - r * 1.18f
+                if (hang > long * 0.002f) {
+                    add(HANG_LINE, cx, hang, hang, hang, 0f, null, 0.6f, stroke = rgb(0xFFFFFF), strokeWidth = long * 0.0012f / hang)
+                }
+                add(LANTERN_BODY, cx, cy, r * 0.8f, r, 0f, color, 0.93f)
+                add(LANTERN_CAP, cx, cy, r * 0.8f, r, 0f, gold, 0.95f)
+                add(TASSEL, cx, cy, r * 0.8f, r, 0f, gold, 0.9f)
             }
         }
 

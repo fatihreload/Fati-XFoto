@@ -1,5 +1,11 @@
 # Changelog
 
+## More overlays
+
+- 14 more overlays in **Effect > Overlay**, 28 in all: Bintang, Bintang Jatuh, Petir, Pelangi, Sinar Mentari, Lensa Flare, Kembang Api, Balon, Kupu-kupu, Bulu, Awan, Kristal Es, Not Musik and Lampion.
+- The saved format is unchanged: older edits and the overlays of the last version open as before.
+- The codec tests now expect 19 parts (the overlay part added in the last version).
+
 ## Overlays: snow, rain and more
 
 - The **Effect** tab has a new first section **Overlay** with 14 overlays laid over the finished photo: Salju, Badai Salju, Hujan, Hujan Badai, Kunang-kunang, Berkilau, Bokeh, Hati, Konfeti, Sakura, Daun Gugur, Gelembung, Debu Emas and Kabut.
