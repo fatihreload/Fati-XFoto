@@ -34,6 +34,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -44,6 +46,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.editor.EditAction
+import com.fatih.photoeditor.domain.filter.EffectPreset
+import com.fatih.photoeditor.domain.filter.EffectPresetCatalog
 import com.fatih.photoeditor.domain.filter.FilterCatalog
 import com.fatih.photoeditor.domain.filter.FilterPreset
 import com.fatih.photoeditor.domain.model.EffectKind
@@ -51,14 +55,14 @@ import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.domain.model.FilterSelection
 import com.fatih.photoeditor.engine.FilterThumbnails
 
-enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN }
+enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET }
 
 /** What the Filter tab holds: the filters, nothing else. */
 val FILTER_TAB_SECTIONS = listOf(EffectsSection.FILTER)
 
-/** What the Effect tab holds: the creative effects, then detail, vignette and grain. */
+/** What the Effect tab holds: ready-made effects, the creative effects, then detail, vignette and grain. */
 val EFFECTS_TAB_SECTIONS = listOf(
-    EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
+    EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
 )
 
 /** Which section of the Effect tab is open; kept across rotation. */
@@ -127,6 +131,7 @@ fun EffectsPanel(
                     EffectsSection.DETAIL -> DETAIL_KINDS.any { effects[it] != it.default }
                     EffectsSection.VIGNETTE -> effects[EffectKind.VIGNETTE] != 0
                     EffectsSection.GRAIN -> effects[EffectKind.GRAIN] != 0
+                    EffectsSection.PRESET -> EffectPresetCatalog.all.any { it.effects == effects }
                 }
                 if (edited) "${section.label()} •" else section.label()
             },
@@ -141,6 +146,7 @@ fun EffectsPanel(
             EffectsSection.VIGNETTE ->
                 EffectSliders(effects, VIGNETTE_KINDS, hint = stringResource(R.string.fx_vignette_hint), onAction = onAction)
             EffectsSection.GRAIN -> EffectSliders(effects, GRAIN_KINDS, hint = null, onAction = onAction)
+            EffectsSection.PRESET -> PresetSection(effects, onAction, landscape)
         }
     }
 }
@@ -269,6 +275,144 @@ private fun FilterCard(
     }
 }
 
+// ---- Ready-made effects ----------------------------------------------------------------------
+
+/** Two colours that suggest each preset on its card, by preset id. */
+private val PRESET_SWATCHES: Map<String, Pair<Color, Color>> = mapOf(
+    "dreamy" to (Color(0xFFF6D5F7) to Color(0xFFFBE9E7)),
+    "soft-glow" to (Color(0xFFFFE9A8) to Color(0xFFFFF7E0)),
+    "pastel-dream" to (Color(0xFFCDE7FF) to Color(0xFFFFD6E8)),
+    "soft-portrait" to (Color(0xFFFFD9C7) to Color(0xFFFFF0E8)),
+    "matte" to (Color(0xFF6E6A66) to Color(0xFFA9A39C)),
+    "old-film" to (Color(0xFF8C6B3E) to Color(0xFF3A2E22)),
+    "vintage-lens" to (Color(0xFFB08A5B) to Color(0xFF52432F)),
+    "rough-grain" to (Color(0xFF7D7D7D) to Color(0xFF2B2B2B)),
+    "retro-rgb" to (Color(0xFFFF3B6B) to Color(0xFF3B8BFF)),
+    "glitch" to (Color(0xFF00E5FF) to Color(0xFFFF1744)),
+    "center-focus" to (Color(0xFFBDBDBD) to Color(0xFF424242)),
+    "night-cinema" to (Color(0xFF0F3D4A) to Color(0xFFE0883A)),
+    "duo-blue" to (Color(0xFF0A2A6B) to Color(0xFF9CC8FF)),
+    "duo-red" to (Color(0xFF6B0A1E) to Color(0xFFFF9CA8)),
+    "duo-green" to (Color(0xFF0A4A2A) to Color(0xFFA8F0C0)),
+    "duo-purple" to (Color(0xFF3A0A6B) to Color(0xFFD2A8FF)),
+    "duo-gold" to (Color(0xFF6B4A0A) to Color(0xFFFFE08A)),
+    "hd-sharp" to (Color(0xFF263238) to Color(0xFFECEFF1)),
+    "dehaze" to (Color(0xFF90A4AE) to Color(0xFF1B5E8A)),
+    "dramatic" to (Color(0xFF111111) to Color(0xFFD7B56D)),
+    "dark-vignette" to (Color(0xFF9E9E9E) to Color(0xFF000000)),
+    "light-vignette" to (Color(0xFFFFFFFF) to Color(0xFFBDBDBD)),
+)
+
+private val PRESET_NAMES: Map<String, Int> = mapOf(
+    "dreamy" to R.string.fxp_dreamy,
+    "soft-glow" to R.string.fxp_soft_glow,
+    "pastel-dream" to R.string.fxp_pastel_dream,
+    "soft-portrait" to R.string.fxp_soft_portrait,
+    "matte" to R.string.fxp_matte,
+    "old-film" to R.string.fxp_old_film,
+    "vintage-lens" to R.string.fxp_vintage_lens,
+    "rough-grain" to R.string.fxp_rough_grain,
+    "retro-rgb" to R.string.fxp_retro_rgb,
+    "glitch" to R.string.fxp_glitch,
+    "center-focus" to R.string.fxp_center_focus,
+    "night-cinema" to R.string.fxp_night_cinema,
+    "duo-blue" to R.string.fxp_duo_blue,
+    "duo-red" to R.string.fxp_duo_red,
+    "duo-green" to R.string.fxp_duo_green,
+    "duo-purple" to R.string.fxp_duo_purple,
+    "duo-gold" to R.string.fxp_duo_gold,
+    "hd-sharp" to R.string.fxp_hd_sharp,
+    "dehaze" to R.string.fxp_dehaze,
+    "dramatic" to R.string.fxp_dramatic,
+    "dark-vignette" to R.string.fxp_dark_vignette,
+    "light-vignette" to R.string.fxp_light_vignette,
+)
+
+/** One tap sets every effect slider to the preset; the sliders can still be adjusted afterwards. */
+@Composable
+private fun PresetSection(effects: Effects, onAction: (EditAction) -> Unit, landscape: Boolean) {
+    val cards: List<EffectPreset?> = listOf<EffectPreset?>(null) + EffectPresetCatalog.all
+    val cardFor: @Composable (EffectPreset?, Modifier) -> Unit = { preset, modifier ->
+        val swatch = preset?.let { PRESET_SWATCHES[it.id] }
+        PresetCard(
+            name = preset?.let { PRESET_NAMES[it.id]?.let { res -> stringResource(res) } ?: it.id }
+                ?: stringResource(R.string.fxp_none),
+            from = swatch?.first,
+            to = swatch?.second,
+            selected = if (preset == null) effects.isNone else effects == preset.effects,
+            onClick = { onAction(EditAction.SetEffects(preset?.effects ?: Effects.None)) },
+            modifier = modifier,
+        )
+    }
+    if (landscape) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (row in cards.chunked(LANDSCAPE_COLUMNS)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (preset in row) cardFor(preset, Modifier.weight(1f))
+                    repeat(LANDSCAPE_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    } else {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) {
+            items(cards, key = { it?.id ?: NO_FILTER_KEY }) { preset ->
+                cardFor(preset, Modifier.width(CARD_WIDTH))
+            }
+        }
+    }
+    Hint(stringResource(R.string.fxp_note), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+}
+
+@Composable
+private fun PresetCard(
+    name: String,
+    from: Color?,
+    to: Color?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(shape)
+                .background(
+                    if (from != null && to != null) Brush.linearGradient(listOf(from, to)) else Brush.linearGradient(listOf(colors.background, colors.background)),
+                )
+                .border(
+                    border = if (selected) BorderStroke(2.dp, colors.primary) else BorderStroke(0.dp, colors.background),
+                    shape = shape,
+                ),
+        )
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
 // ---- Sliders ---------------------------------------------------------------------------------
 
 @Composable
@@ -315,6 +459,7 @@ private fun EffectsSection.label(): String = stringResource(
         EffectsSection.DETAIL -> R.string.fx_section_detail
         EffectsSection.VIGNETTE -> R.string.fx_section_vignette
         EffectsSection.GRAIN -> R.string.fx_section_grain
+        EffectsSection.PRESET -> R.string.fx_section_preset
     },
 )
 

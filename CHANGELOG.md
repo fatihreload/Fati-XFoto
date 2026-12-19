@@ -1,5 +1,10 @@
 # Changelog
 
+## Ready-to-use effects
+
+- The **Effect** tab has a new first section **Siap pakai** with 22 one-tap effects (dreamy glow, old film, glitch, five duotone colours, HD sharp, dark and light vignette and more) plus **Tanpa** to clear them.
+- A preset only moves the existing sliders, so it can be fine-tuned in Effect, Detail, Vignette and Grain, undone in one step, and nothing new is stored in a saved edit.
+
 ## Separate Filter and Effect tabs
 
 - The tab **Detail & Effects** is now the tab **Filter** and holds only the filters (cards and filter strength).
