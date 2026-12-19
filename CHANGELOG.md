@@ -1,5 +1,12 @@
 # Changelog
 
+## Happy overlays
+
+- A new section **Bahagia** in **Effect**, after Romantis, with nine cheerful overlays: Ledakan Konfeti (confetti, streamers and dots shot up from both lower corners), Serpentin, Senyum, Matahari Ceria (a smiling sun in a top corner), Bunga Ceria, Permen, Koin Emas, Topi Pesta and Bintang Senyum.
+- The section also lists Konfeti, Balon, Berkilau, Pelangi, Kupu-kupu, Not Musik, Gelembung and Kembang Api, which are the same overlays as in the Overlay section.
+- The Overlay section now lists only the general overlays. The saved format is unchanged.
+- The glow behind the sun is smaller and softer.
+
 ## Romantic overlays
 
 - A new section **Romantis** in **Effect**, after Idul Fitri, with nine overlays made for romance: Bingkai Hati (a border of hearts around the photo), Hati Berkilau, Hujan Cinta, Balon Hati, Bokeh Hati, Kelopak Mawar, Mawar, Panah Cinta (hearts pierced by arrows) and Rona Cinta (a pink and peach glow at the edges).

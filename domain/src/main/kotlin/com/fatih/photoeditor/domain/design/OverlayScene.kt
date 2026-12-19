@@ -68,6 +68,15 @@ object OverlayScene {
             OverlayKind.ROSES -> b.roses()
             OverlayKind.CUPID -> b.cupid()
             OverlayKind.PINK_GLOW -> b.pinkGlow()
+            OverlayKind.POPPER -> b.popper()
+            OverlayKind.STREAMERS -> b.streamers()
+            OverlayKind.SMILEYS -> b.smileys()
+            OverlayKind.SUN -> b.sun()
+            OverlayKind.FLOWERS -> b.flowers()
+            OverlayKind.CANDY -> b.candy()
+            OverlayKind.COINS -> b.coins()
+            OverlayKind.PARTY_HATS -> b.partyHats()
+            OverlayKind.SMILE_STARS -> b.smileStars()
         }
         return b.ops
     }
@@ -253,6 +262,60 @@ object OverlayScene {
         b.build()
     }
 
+    /** A ribbon that waves three times along its length. */
+    private val WAVE: PathData = run {
+        val b = PathBuilder().moveTo(0f, 0f)
+        val steps = 40
+        for (i in 1..steps) {
+            val t = i.toFloat() / steps
+            b.lineTo(t, (0.13 * sin(t * 3 * 2 * PI)).toFloat())
+        }
+        b.build()
+    }
+
+    /** The face of a smiley in a circle of radius 1: two eyes, and a mouth to stroke. */
+    private val SMILE_EYES: PathData = PathBuilder().oval(-0.36f, -0.22f, 0.11f, 0.16f).oval(0.36f, -0.22f, 0.11f, 0.16f).build()
+    private val SMILE_MOUTH: PathData = PathBuilder().moveTo(-0.5f, 0.2f).quadTo(0f, 0.85f, 0.5f, 0.2f).build()
+
+    /** Twelve points of sunlight around a disc of radius 0.62. */
+    private val SUN_RAYS: PathData = run {
+        val b = PathBuilder()
+        for (i in 0 until 12) {
+            val a = i * PI / 6
+            b.polygon(
+                (cos(a - 0.13) * 0.7).toFloat(), (sin(a - 0.13) * 0.7).toFloat(),
+                cos(a).toFloat(), sin(a).toFloat(),
+                (cos(a + 0.13) * 0.7).toFloat(), (sin(a + 0.13) * 0.7).toFloat(),
+            )
+        }
+        b.build()
+    }
+
+    /** Six round petals around the middle. */
+    private val FLOWER_PETALS: PathData = run {
+        val b = PathBuilder()
+        for (i in 0 until 6) {
+            val a = i * PI / 3
+            b.oval((cos(a) * 0.55).toFloat(), (sin(a) * 0.55).toFloat(), 0.34f, 0.34f)
+        }
+        b.build()
+    }
+
+    private val CANDY_STICK: PathData = PathBuilder().rect(-0.06f, 0.6f, 0.06f, 2.0f).build()
+    private val CANDY_WRAP: PathData = PathBuilder()
+        .polygon(-0.6f, 0f, -1.3f, -0.5f, -1.3f, 0.5f)
+        .polygon(0.6f, 0f, 1.3f, -0.5f, 1.3f, 0.5f)
+        .build()
+
+    private val HAT_CONE: PathData = PathBuilder().polygon(0f, -1f, 0.62f, 0.8f, -0.62f, 0.8f).build()
+    private val HAT_BAND: PathData = PathBuilder().rect(-0.64f, 0.72f, 0.64f, 0.92f).build()
+    private val HAT_STRIPES: PathData = PathBuilder()
+        .moveTo(-0.2f, -0.35f).lineTo(0.3f, 0.2f)
+        .moveTo(0.2f, -0.35f).lineTo(-0.3f, 0.2f)
+        .moveTo(-0.4f, 0.1f).lineTo(0.05f, 0.62f)
+        .moveTo(0.4f, 0.1f).lineTo(-0.05f, 0.62f)
+        .build()
+
     private val ROMANTIC_REDS = intArrayOf(0xB71C1C, 0xD32F2F, 0xE53935, 0xC2185B, 0xAD1457)
     private val ROMANTIC_PINKS = intArrayOf(0xFF4D79, 0xFF8FAF, 0xFFB3C7, 0xE5254F, 0xFFFFFF, 0xFFD6E0)
 
@@ -333,6 +396,13 @@ object OverlayScene {
         fun drawCrescent(cx: Float, cy: Float, r: Float, color: Int, opacity: Float, angle: Float) {
             add(CIRCLE, cx, cy, r * 1.5f, r * 1.5f, 0f, color, opacity * 0.14f)
             add(CRESCENT, cx, cy, r, r, angle, color, opacity)
+        }
+
+        /** A smiling face in a circle of radius [r] at ([cx], [cy]); the disc is drawn by the caller. */
+        fun smileFace(cx: Float, cy: Float, r: Float, tilt: Float) {
+            val dark = rgb(0x5D3A00)
+            add(SMILE_EYES, cx, cy, r, r, tilt, dark, 0.95f)
+            add(SMILE_MOUTH, cx, cy, r, r, tilt, null, 0.95f, stroke = dark, strokeWidth = 0.1f)
         }
 
         // -- Kinds ---------------------------------------------------------------------------------
@@ -958,6 +1028,142 @@ object OverlayScene {
             repeat(count(18)) {
                 val s = long * between(0.003f, 0.01f)
                 add(STAR4, x(), y(), s, s, 0f, rgb(0xFFFFFF), between(0.6f, 1f))
+            }
+        }
+
+        fun popper() {
+            val colors = intArrayOf(
+                rgb(0xFF5252), rgb(0xFFD740), rgb(0x40C4FF), rgb(0x69F0AE), rgb(0xE040FB), rgb(0xFF9100), rgb(0xFFFFFF),
+            )
+            val reach = long * 0.85f
+            for (corner in 0 until 2) {
+                repeat(count(60)) {
+                    // Everything flies from the lower corner up and across the picture, thinning out as it goes.
+                    val a = between(0.17f, 1.4f)
+                    val t = rnd.nextFloat()
+                    val dist = reach * (0.08f + 0.92f * t)
+                    val px = if (corner == 0) dist * cos(a) else w - dist * cos(a)
+                    val py = h - dist * sin(a)
+                    val size = long * between(0.005f, 0.012f) * (1f - 0.4f * t)
+                    val color = pick(colors)
+                    when (rnd.nextInt(3)) {
+                        0 -> add(CONFETTI_PIECE, px, py, size, size, between(0f, 6.28f), color, 0.95f)
+                        1 -> add(CIRCLE, px, py, size * 0.6f, size * 0.6f, 0f, color, 0.95f)
+                        else -> {
+                            val len = size * 7f
+                            add(WAVE, px, py, len, len, between(0f, 6.28f), null, 0.92f, stroke = color, strokeWidth = long * 0.0028f / len)
+                        }
+                    }
+                }
+            }
+        }
+
+        fun streamers() {
+            val colors = intArrayOf(rgb(0xFF5252), rgb(0xFFD740), rgb(0x40C4FF), rgb(0x69F0AE), rgb(0xE040FB), rgb(0xFF9100))
+            repeat(count(34)) {
+                val len = long * between(0.05f, 0.13f)
+                add(WAVE, x(), y(), len, len, between(0f, 6.28f), null, between(0.8f, 0.97f), stroke = pick(colors), strokeWidth = long * between(0.003f, 0.005f) / len)
+            }
+        }
+
+        fun smileys() {
+            repeat(count(14)) {
+                val r = long * between(0.018f, 0.042f)
+                val cx = x()
+                val cy = y()
+                val tilt = between(-0.5f, 0.5f)
+                add(CIRCLE, cx, cy, r, r, 0f, rgb(0xFFD740), 0.97f, stroke = rgb(0xFFA000), strokeWidth = 0.07f)
+                add(CIRCLE, cx - r * 0.6f, cy + r * 0.3f, r * 0.17f, r * 0.17f, 0f, rgb(0xFF8A65), 0.5f)
+                add(CIRCLE, cx + r * 0.6f, cy + r * 0.3f, r * 0.17f, r * 0.17f, 0f, rgb(0xFF8A65), 0.5f)
+                smileFace(cx, cy, r, tilt)
+            }
+        }
+
+        fun sun() {
+            val f = 0.5f + amount / 100f
+            val fromRight = rnd.nextBoolean()
+            val cx = if (fromRight) w * between(0.8f, 0.92f) else w * between(0.08f, 0.2f)
+            val cy = h * between(0.08f, 0.16f)
+            val r = long * (0.045f + 0.03f * amount / 100f)
+            softDot(cx, cy, r * 0.9f, rgb(0xFFE57F), 0.3f * f, layers = 4)
+            add(SUN_RAYS, cx, cy, r * 1.6f, r * 1.6f, between(0f, 0.5f), rgb(0xFFC107), 0.95f)
+            add(CIRCLE, cx, cy, r, r, 0f, rgb(0xFFD54F), 1f, stroke = rgb(0xFFA000), strokeWidth = 0.06f)
+            add(CIRCLE, cx - r * 0.62f, cy + r * 0.28f, r * 0.17f, r * 0.17f, 0f, rgb(0xFF8A65), 0.55f)
+            add(CIRCLE, cx + r * 0.62f, cy + r * 0.28f, r * 0.17f, r * 0.17f, 0f, rgb(0xFF8A65), 0.55f)
+            smileFace(cx, cy, r, 0f)
+        }
+
+        fun flowers() {
+            val petals = intArrayOf(rgb(0xFF8FAF), rgb(0xFFFFFF), rgb(0xFFB74D), rgb(0xBA68C8), rgb(0x81D4FA), rgb(0xFFF176))
+            repeat(count(30)) {
+                val r = long * between(0.012f, 0.03f)
+                val cx = x()
+                val cy = y()
+                val angle = between(0f, 6.28f)
+                add(FLOWER_PETALS, cx, cy, r, r, angle, pick(petals), between(0.88f, 0.98f))
+                add(CIRCLE, cx, cy, r * 0.3f, r * 0.3f, 0f, rgb(0xFFC107), 1f)
+            }
+        }
+
+        fun candy() {
+            val colors = intArrayOf(rgb(0xFF5252), rgb(0xFF80AB), rgb(0x40C4FF), rgb(0xFFD740), rgb(0xB388FF), rgb(0x69F0AE))
+            repeat(count(22)) {
+                val r = long * between(0.014f, 0.03f)
+                val cx = x()
+                val cy = y()
+                val tilt = between(-0.9f, 0.9f)
+                val color = pick(colors)
+                if (rnd.nextFloat() < 0.4f) {
+                    // A lollipop: the stick, the disc and the swirl on it.
+                    add(CANDY_STICK, cx, cy, r, r, tilt, rgb(0xFFFFFF), 0.95f)
+                    add(CIRCLE, cx, cy, r, r, 0f, color, 0.97f)
+                    add(ROSE_SPIRAL, cx, cy, r * 1.85f, r * 1.85f, tilt, null, 0.85f, stroke = rgb(0xFFFFFF), strokeWidth = 0.08f)
+                } else {
+                    // A wrapped sweet: the sweet with a twist of paper at each end.
+                    add(CANDY_WRAP, cx, cy, r, r, tilt, color, 0.9f)
+                    add(CIRCLE, cx, cy, r * 0.7f, r * 0.5f, tilt, color, 0.97f)
+                    add(CIRCLE, cx - r * 0.2f, cy - r * 0.15f, r * 0.2f, r * 0.1f, tilt, rgb(0xFFFFFF), 0.55f)
+                }
+            }
+        }
+
+        fun coins() {
+            repeat(count(40)) {
+                val r = long * between(0.012f, 0.03f)
+                val cx = x()
+                val cy = y()
+                // Each coin has turned a different amount, so it shows as a disc or a thin edge.
+                val turn = between(0.3f, 1f)
+                val tilt = between(-0.6f, 0.6f)
+                add(CIRCLE, cx, cy, r * turn, r, tilt, rgb(0xFFC107), 0.97f, stroke = rgb(0xFFA000), strokeWidth = 0.08f)
+                add(CIRCLE, cx, cy, r * turn * 0.68f, r * 0.68f, tilt, null, 0.8f, stroke = rgb(0xFFA000), strokeWidth = 0.07f)
+                add(CIRCLE, cx - r * turn * 0.35f, cy - r * 0.4f, r * turn * 0.14f, r * 0.2f, tilt, rgb(0xFFF8E1), 0.7f)
+            }
+        }
+
+        fun partyHats() {
+            val colors = intArrayOf(rgb(0xE040FB), rgb(0x40C4FF), rgb(0xFF5252), rgb(0xFFD740), rgb(0x69F0AE))
+            repeat(count(10)) {
+                val r = long * between(0.025f, 0.05f)
+                val cx = x()
+                val cy = y()
+                val tilt = between(-0.6f, 0.6f)
+                val color = pick(colors)
+                add(HAT_CONE, cx, cy, r, r, tilt, color, 0.96f)
+                add(HAT_STRIPES, cx, cy, r, r, tilt, null, 0.8f, stroke = rgb(0xFFFFFF), strokeWidth = 0.1f)
+                add(HAT_BAND, cx, cy, r, r, tilt, rgb(0xFFD740), 0.97f)
+                add(CIRCLE, cx + sin(tilt) * r * 1.05f, cy - cos(tilt) * r * 1.05f, r * 0.16f, r * 0.16f, 0f, rgb(0xFFFFFF), 1f)
+            }
+        }
+
+        fun smileStars() {
+            repeat(count(14)) {
+                val r = long * between(0.02f, 0.045f)
+                val cx = x()
+                val cy = y()
+                val tilt = between(-0.4f, 0.4f)
+                add(STAR5, cx, cy, r, r, tilt, rgb(0xFFD740), 0.97f, stroke = rgb(0xFFA000), strokeWidth = 0.07f)
+                smileFace(cx, cy + r * 0.08f, r * 0.42f, tilt)
             }
         }
 

@@ -47,7 +47,21 @@ enum class OverlayKind(val id: String) {
     ROSES("roses"),
     CUPID("cupid"),
     PINK_GLOW("pink_glow"),
+    POPPER("popper"),
+    STREAMERS("streamers"),
+    SMILEYS("smileys"),
+    SUN("sun"),
+    FLOWERS("flowers"),
+    CANDY("candy"),
+    COINS("coins"),
+    PARTY_HATS("party_hats"),
+    SMILE_STARS("smile_stars"),
     ;
+
+    /** The overlays made for joy; the screen lists them in a section of their own. */
+    val isHappy: Boolean
+        get() = this == POPPER || this == STREAMERS || this == SMILEYS || this == SUN || this == FLOWERS ||
+            this == CANDY || this == COINS || this == PARTY_HATS || this == SMILE_STARS
 
     /** The overlays made for romance; the screen lists them in a section of their own. */
     val isRomantic: Boolean

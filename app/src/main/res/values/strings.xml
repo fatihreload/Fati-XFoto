@@ -236,6 +236,16 @@
     <string name="fxo_roses">Mawar</string>
     <string name="fxo_cupid">Panah Cinta</string>
     <string name="fxo_pink_glow">Rona Cinta</string>
+    <string name="fx_section_happy">Bahagia</string>
+    <string name="fxo_popper">Ledakan Konfeti</string>
+    <string name="fxo_streamers">Serpentin</string>
+    <string name="fxo_smileys">Senyum</string>
+    <string name="fxo_sun">Matahari Ceria</string>
+    <string name="fxo_flowers">Bunga Ceria</string>
+    <string name="fxo_candy">Permen</string>
+    <string name="fxo_coins">Koin Emas</string>
+    <string name="fxo_party_hats">Topi Pesta</string>
+    <string name="fxo_smile_stars">Bintang Senyum</string>
     <string name="fxo_amount">Jumlah</string>
     <string name="fxo_amount_description">Jumlah salju, hujan, atau hiasan yang jatuh di atas foto</string>
     <string name="fxo_shuffle">Acak ulang posisi</string>
