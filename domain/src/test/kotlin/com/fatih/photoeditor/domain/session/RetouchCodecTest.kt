@@ -63,7 +63,7 @@ class RetouchCodecTest {
     @Test
     fun noRetouchingIsSavedAsADash() {
         assertEquals("-", parts(EditState.Original)[15])
-        assertEquals(18, parts().size)
+        assertEquals(19, parts().size)
         assertEquals(EditState.Original, EditStateCodec.decode(EditStateCodec.encode(EditState.Original)))
     }
 
@@ -88,7 +88,7 @@ class RetouchCodecTest {
     @Test
     fun saveTextIsStable() {
         val text = EditStateCodec.encode(EditState(retouch = Retouch(listOf(stroke))))
-        assertTrue(text.endsWith(";smooth,0.031,65,0.0,0.0,0.1:0.2+0.1234:0.2468+0.5:0.75,-;-;-"))
+        assertTrue(text.endsWith(";smooth,0.031,65,0.0,0.0,0.1:0.2+0.1234:0.2468+0.5:0.75,-;-;-;-"))
     }
 
     // ---- damaged data ---------------------------------------------------------------------
@@ -152,7 +152,7 @@ class RetouchCodecTest {
     fun aVersionFourSaveOpensWithoutRetouching() {
         val v7 = parts(EditState(orientation = Orientation(2, true)))
         v7[0] = "v4"
-        val decoded = EditStateCodec.decode(v7.dropLast(3).joinToString(";"))
+        val decoded = EditStateCodec.decode(v7.dropLast(4).joinToString(";"))
         assertEquals(Orientation(2, true), decoded?.orientation)
         assertEquals(Retouch.None, decoded?.retouch)
     }
@@ -161,7 +161,7 @@ class RetouchCodecTest {
     fun aVersionFiveSaveOpensWithoutLayers() {
         val v7 = parts(rich)
         v7[0] = "v5"
-        val decoded = EditStateCodec.decode(v7.dropLast(2).joinToString(";"))
+        val decoded = EditStateCodec.decode(v7.dropLast(3).joinToString(";"))
         assertEquals(rich.retouch, decoded?.retouch)
         assertEquals(com.fatih.photoeditor.domain.model.Layers.None, decoded?.layers)
     }
@@ -170,7 +170,7 @@ class RetouchCodecTest {
     fun aVersionSixSaveOpensWithoutDesign() {
         val v7 = parts(rich)
         v7[0] = "v6"
-        val decoded = EditStateCodec.decode(v7.dropLast(1).joinToString(";"))
+        val decoded = EditStateCodec.decode(v7.dropLast(2).joinToString(";"))
         assertEquals(rich.retouch, decoded?.retouch)
         assertEquals(com.fatih.photoeditor.domain.model.Design.None, decoded?.design)
     }
@@ -178,6 +178,6 @@ class RetouchCodecTest {
     @Test
     fun aVersionSevenSaveMissingItsDesignPartIsUnreadable() {
         val v7 = parts(EditState.Original)
-        assertNull(EditStateCodec.decode(v7.dropLast(1).joinToString(";")))
+        assertNull(EditStateCodec.decode(v7.dropLast(2).joinToString(";")))
     }
 }

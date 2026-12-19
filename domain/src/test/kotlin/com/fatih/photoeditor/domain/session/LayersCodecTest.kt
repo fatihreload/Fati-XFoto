@@ -58,7 +58,7 @@ class LayersCodecTest {
     @Test
     fun noLayersAreSavedAsADash() {
         assertEquals("-", layersPart(EditState.Original))
-        assertEquals(18, EditStateCodec.encode(EditState.Original).split(';').size)
+        assertEquals(19, EditStateCodec.encode(EditState.Original).split(';').size)
         assertEquals(EditState.Original, EditStateCodec.decode(EditStateCodec.encode(EditState.Original)))
     }
 

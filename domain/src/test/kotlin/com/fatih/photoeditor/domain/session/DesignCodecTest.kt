@@ -33,7 +33,7 @@ class DesignCodecTest {
         val design = Design.None.added(TextElement("E0", com.fatih.photoeditor.domain.model.Placement(), tricky))
         assertEquals(1, design.elements.size)
         val text = EditStateCodec.encode(EditState(design = design))
-        assertEquals("one line, one part per field", 18, text.split(';').size)
+        assertEquals("one line, one part per field", 19, text.split(';').size)
         assertTrue('\n' !in text)
         val back = EditStateCodec.decode(text)!!.design.find("E1") as TextElement
         assertEquals(tricky, back.text)
