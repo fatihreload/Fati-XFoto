@@ -59,14 +59,14 @@ import com.fatih.photoeditor.domain.model.OverlayKind
 import com.fatih.photoeditor.engine.FilterThumbnails
 import kotlin.random.Random
 
-enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET, OVERLAY }
+enum class EffectsSection { FILTER, EFFECT, DETAIL, VIGNETTE, GRAIN, PRESET, OVERLAY, EID }
 
 /** What the Filter tab holds: the filters, nothing else. */
 val FILTER_TAB_SECTIONS = listOf(EffectsSection.FILTER)
 
 /** What the Effect tab holds: overlays (snow, rain and so on), ready-made effects, the creative effects, then detail, vignette and grain. */
 val EFFECTS_TAB_SECTIONS = listOf(
-    EffectsSection.OVERLAY, EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
+    EffectsSection.OVERLAY, EffectsSection.EID, EffectsSection.PRESET, EffectsSection.EFFECT, EffectsSection.DETAIL, EffectsSection.VIGNETTE, EffectsSection.GRAIN,
 )
 
 /** Which section of the Effect tab is open; kept across rotation. */
@@ -138,7 +138,8 @@ fun EffectsPanel(
                     EffectsSection.VIGNETTE -> effects[EffectKind.VIGNETTE] != 0
                     EffectsSection.GRAIN -> effects[EffectKind.GRAIN] != 0
                     EffectsSection.PRESET -> EffectPresetCatalog.all.any { it.effects == effects }
-                    EffectsSection.OVERLAY -> !overlay.isNone
+                    EffectsSection.OVERLAY -> overlay.kind?.let { it !in EID_KINDS } == true
+                    EffectsSection.EID -> overlay.kind?.let { it in EID_KINDS } == true
                 }
                 if (edited) "${section.label()} •" else section.label()
             },
@@ -154,7 +155,8 @@ fun EffectsPanel(
                 EffectSliders(effects, VIGNETTE_KINDS, hint = stringResource(R.string.fx_vignette_hint), onAction = onAction)
             EffectsSection.GRAIN -> EffectSliders(effects, GRAIN_KINDS, hint = null, onAction = onAction)
             EffectsSection.PRESET -> PresetSection(effects, onAction, landscape)
-            EffectsSection.OVERLAY -> OverlaySection(overlay, onAction, landscape)
+            EffectsSection.OVERLAY -> OverlaySection(overlay, onAction, landscape, GENERAL_OVERLAY_KINDS)
+            EffectsSection.EID -> OverlaySection(overlay, onAction, landscape, EID_OVERLAY_KINDS)
         }
     }
 }
@@ -458,15 +460,33 @@ private val OVERLAY_LOOKS: Map<OverlayKind, OverlayLook> = mapOf(
     OverlayKind.CRYSTALS to OverlayLook("🧊", R.string.fxo_crystals, Color(0xFF1A3A5A), Color(0xFFA8D8F0)),
     OverlayKind.NOTES to OverlayLook("🎵", R.string.fxo_notes, Color(0xFF2A2A4A), Color(0xFFE8A0D0)),
     OverlayKind.LANTERNS to OverlayLook("🏮", R.string.fxo_lanterns, Color(0xFF3A0A10), Color(0xFFE8602A)),
+    OverlayKind.CRESCENTS to OverlayLook("🌙", R.string.fxo_crescents, Color(0xFF0F2A4A), Color(0xFFE8C040)),
+    OverlayKind.KETUPAT to OverlayLook("🎋", R.string.fxo_ketupat, Color(0xFF14401E), Color(0xFF8CC63F)),
+    OverlayKind.MOSQUE to OverlayLook("🕌", R.string.fxo_mosque, Color(0xFF0E1A2E), Color(0xFFE8A040)),
+    OverlayKind.FANOUS to OverlayLook("🕯️", R.string.fxo_fanous, Color(0xFF0A3A3A), Color(0xFFF0B040)),
+    OverlayKind.EID_GARLAND to OverlayLook("🎊", R.string.fxo_eid_garland, Color(0xFF1B5E3A), Color(0xFFF2D060)),
 )
+
+/** The overlays made for Idul Fitri, and what the Idul Fitri section lists (some of the general ones too). */
+private val EID_KINDS: Set<OverlayKind> = OverlayKind.entries.filter { it.isEid }.toSet()
+private val EID_OVERLAY_KINDS: List<OverlayKind> = listOf(
+    OverlayKind.EID_GARLAND, OverlayKind.CRESCENTS, OverlayKind.KETUPAT, OverlayKind.MOSQUE, OverlayKind.FANOUS,
+    OverlayKind.FIREWORKS, OverlayKind.LANTERNS, OverlayKind.STARS, OverlayKind.DUST,
+)
+private val GENERAL_OVERLAY_KINDS: List<OverlayKind> = OverlayKind.entries.filter { !it.isEid }
 
 /**
  * Overlays that fall or float over the finished photo. One tap picks one, the slider says how much of it,
  * and the shuffle button lets the flakes fall somewhere else.
  */
 @Composable
-private fun OverlaySection(overlay: Overlay, onAction: (EditAction) -> Unit, landscape: Boolean) {
-    val kinds: List<OverlayKind?> = listOf<OverlayKind?>(null) + OverlayKind.entries
+private fun OverlaySection(
+    overlay: Overlay,
+    onAction: (EditAction) -> Unit,
+    landscape: Boolean,
+    choices: List<OverlayKind>,
+) {
+    val kinds: List<OverlayKind?> = listOf<OverlayKind?>(null) + choices
     val choose: (OverlayKind?) -> Unit = { kind ->
         val next = if (kind == null) {
             Overlay.None
@@ -580,6 +600,7 @@ private fun EffectsSection.label(): String = stringResource(
         EffectsSection.GRAIN -> R.string.fx_section_grain
         EffectsSection.PRESET -> R.string.fx_section_preset
         EffectsSection.OVERLAY -> R.string.fx_section_overlay
+        EffectsSection.EID -> R.string.fx_section_eid
     },
 )
 

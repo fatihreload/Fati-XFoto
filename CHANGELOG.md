@@ -1,5 +1,12 @@
 # Changelog
 
+## Idul Fitri overlays
+
+- A new section **Idul Fitri** in **Effect**, next to Overlay, with five overlays made for the holiday: Meriah Lebaran (a garland of ketupat, crescents, stars and lanterns across the top), Bulan Sabit, Ketupat (hanging), Siluet Masjid (a mosque skyline with moon and stars) and Lentera Ramadan (hanging Arabic lanterns).
+- The section also lists Kembang Api, Lampion, Bintang and Debu Emas, which are the same overlays as in the Overlay section.
+- The Overlay section now lists only the general overlays. The saved format is unchanged.
+- The glow behind lanterns is smaller and softer.
+
 ## More overlays
 
 - 14 more overlays in **Effect > Overlay**, 28 in all: Bintang, Bintang Jatuh, Petir, Pelangi, Sinar Mentari, Lensa Flare, Kembang Api, Balon, Kupu-kupu, Bulu, Awan, Kristal Es, Not Musik and Lampion.

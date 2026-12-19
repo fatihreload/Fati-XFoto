@@ -220,6 +220,12 @@
     <string name="fxo_crystals">Kristal Es</string>
     <string name="fxo_notes">Not Musik</string>
     <string name="fxo_lanterns">Lampion</string>
+    <string name="fx_section_eid">Idul Fitri</string>
+    <string name="fxo_crescents">Bulan Sabit</string>
+    <string name="fxo_ketupat">Ketupat</string>
+    <string name="fxo_mosque">Siluet Masjid</string>
+    <string name="fxo_fanous">Lentera Ramadan</string>
+    <string name="fxo_eid_garland">Meriah Lebaran</string>
     <string name="fxo_amount">Jumlah</string>
     <string name="fxo_amount_description">Jumlah salju, hujan, atau hiasan yang jatuh di atas foto</string>
     <string name="fxo_shuffle">Acak ulang posisi</string>

@@ -33,7 +33,16 @@ enum class OverlayKind(val id: String) {
     CRYSTALS("crystals"),
     NOTES("notes"),
     LANTERNS("lanterns"),
+    CRESCENTS("crescents"),
+    KETUPAT("ketupat"),
+    MOSQUE("mosque"),
+    FANOUS("fanous"),
+    EID_GARLAND("eid_garland"),
     ;
+
+    /** The overlays made for Idul Fitri; the screen lists them in a section of their own. */
+    val isEid: Boolean
+        get() = this == CRESCENTS || this == KETUPAT || this == MOSQUE || this == FANOUS || this == EID_GARLAND
 
     companion object {
         fun fromId(id: String): OverlayKind? = entries.firstOrNull { it.id == id }

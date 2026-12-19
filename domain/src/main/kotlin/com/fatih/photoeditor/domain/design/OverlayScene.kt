@@ -54,6 +54,11 @@ object OverlayScene {
             OverlayKind.CRYSTALS -> b.crystals()
             OverlayKind.NOTES -> b.notes()
             OverlayKind.LANTERNS -> b.lanterns()
+            OverlayKind.CRESCENTS -> b.crescents()
+            OverlayKind.KETUPAT -> b.ketupat()
+            OverlayKind.MOSQUE -> b.mosque()
+            OverlayKind.FANOUS -> b.fanous()
+            OverlayKind.EID_GARLAND -> b.eidGarland()
         }
         return b.ops
     }
@@ -174,6 +179,59 @@ object OverlayScene {
     private val LANTERN_CAP: PathData = PathBuilder().rect(-0.45f, -1.18f, 0.45f, -0.98f).rect(-0.45f, 0.98f, 0.45f, 1.18f).build()
     private val TASSEL: PathData = PathBuilder().rect(-0.05f, 1.18f, 0.05f, 2.0f).build()
 
+    /** A crescent that opens to the right: the part of a circle outside a smaller circle pushed to the right. */
+    private val CRESCENT: PathData = run {
+        val outer = 1.0
+        val inner = 0.8
+        val d = 0.35
+        val x = (d * d + outer * outer - inner * inner) / (2 * d)
+        val y = kotlin.math.sqrt(outer * outer - x * x)
+        val a0 = kotlin.math.atan2(-y, x)
+        val b = PathBuilder().moveTo(x.toFloat(), (-y).toFloat())
+        val steps = 28
+        // Round the outside, the long way past the left edge, down to the lower tip.
+        for (i in 1..steps) {
+            val a = a0 - (2 * PI - 2 * kotlin.math.abs(a0)) * i / steps
+            b.lineTo((outer * cos(a)).toFloat(), (outer * sin(a)).toFloat())
+        }
+        // Back along the inside edge to the upper tip.
+        val c0 = kotlin.math.atan2(y, x - d)
+        for (i in 1..steps) {
+            val a = c0 + (2 * PI - 2 * c0) * i / steps
+            b.lineTo((d + inner * cos(a)).toFloat(), (inner * sin(a)).toFloat())
+        }
+        b.close().build()
+    }
+
+    /** A ketupat: a diamond, the weave across it, and a tassel under it. */
+    private val KETUPAT_BODY: PathData = PathBuilder().polygon(0f, -1f, 0.8f, 0f, 0f, 1f, -0.8f, 0f).build()
+    private val KETUPAT_WEAVE: PathData = run {
+        val b = PathBuilder()
+        for (t in floatArrayOf(0.25f, 0.5f, 0.75f)) {
+            // Parallel to the upper left edge, then to the upper right edge.
+            b.moveTo(0.8f * t, -1f + t).lineTo(-0.8f + 0.8f * t, t)
+            b.moveTo(-0.8f * t, -1f + t).lineTo(0.8f - 0.8f * t, t)
+        }
+        b.build()
+    }
+    private val KETUPAT_TASSEL: PathData = PathBuilder()
+        .polygon(-0.16f, 1f, 0.16f, 1f, 0.1f, 1.8f, -0.1f, 1.8f)
+        .build()
+
+    /** An Arabic lantern: a six sided body, a dome with a spike, a base and a tassel. */
+    private val FANOUS_BODY: PathData = PathBuilder()
+        .polygon(-0.5f, -0.7f, 0.5f, -0.7f, 0.72f, 0f, 0.5f, 0.75f, -0.5f, 0.75f, -0.72f, 0f)
+        .build()
+    private val FANOUS_TOP: PathData = PathBuilder()
+        .moveTo(-0.55f, -0.7f)
+        .cubicTo(-0.55f, -1.0f, -0.3f, -1.1f, 0f, -1.1f)
+        .cubicTo(0.3f, -1.1f, 0.55f, -1.0f, 0.55f, -0.7f)
+        .close()
+        .rect(-0.04f, -1.4f, 0.04f, -1.1f)
+        .rect(-0.5f, 0.75f, 0.5f, 0.92f)
+        .rect(-0.05f, 0.92f, 0.05f, 1.5f)
+        .build()
+
     private fun rgb(value: Int): Int = (0xFF shl 24) or value
 
     private class Builder(val w: Float, val h: Float, val amount: Int, val rnd: Random) {
@@ -233,6 +291,24 @@ object OverlayScene {
         fun line(x: Float, y: Float, angle: Float, length: Float, width: Float, color: Int, opacity: Float) {
             if (length <= 0f) return
             add(LINE, x, y, length, length, angle, null, opacity, stroke = color, strokeWidth = width / length)
+        }
+
+        fun drawKetupat(cx: Float, cy: Float, r: Float, color: Int, tilt: Float) {
+            add(KETUPAT_TASSEL, cx, cy, r, r, tilt, rgb(0xFFD54F), 0.92f)
+            add(KETUPAT_BODY, cx, cy, r, r, tilt, color, 0.96f)
+            add(KETUPAT_WEAVE, cx, cy, r, r, tilt, null, 0.8f, stroke = rgb(0x1B5E20), strokeWidth = 0.06f)
+        }
+
+        fun drawFanous(cx: Float, cy: Float, r: Float, color: Int) {
+            softDot(cx, cy, r * 0.85f, rgb(0xFFCA6B), 0.38f, layers = 4)
+            add(FANOUS_BODY, cx, cy, r, r, 0f, color, 0.94f, stroke = rgb(0xFFD54F), strokeWidth = 0.06f)
+            add(FANOUS_BODY, cx, cy, r * 0.55f, r * 0.62f, 0f, rgb(0xFFE9A0), 0.85f)
+            add(FANOUS_TOP, cx, cy, r, r, 0f, rgb(0xFFD54F), 0.95f)
+        }
+
+        fun drawCrescent(cx: Float, cy: Float, r: Float, color: Int, opacity: Float, angle: Float) {
+            add(CIRCLE, cx, cy, r * 1.5f, r * 1.5f, 0f, color, opacity * 0.14f)
+            add(CRESCENT, cx, cy, r, r, angle, color, opacity)
         }
 
         // -- Kinds ---------------------------------------------------------------------------------
@@ -606,7 +682,7 @@ object OverlayScene {
                 val cx = x()
                 val cy = between(0.06f, 0.6f) * h
                 val color = pick(colors)
-                softDot(cx, cy, r * 1.4f, rgb(0xFFB74D), 0.3f, layers = 3)
+                softDot(cx, cy, r * 0.85f, rgb(0xFFB74D), 0.38f, layers = 4)
                 val hang = cy - r * 1.18f
                 if (hang > long * 0.002f) {
                     add(HANG_LINE, cx, hang, hang, hang, 0f, null, 0.6f, stroke = rgb(0xFFFFFF), strokeWidth = long * 0.0012f / hang)
@@ -614,6 +690,111 @@ object OverlayScene {
                 add(LANTERN_BODY, cx, cy, r * 0.8f, r, 0f, color, 0.93f)
                 add(LANTERN_CAP, cx, cy, r * 0.8f, r, 0f, gold, 0.95f)
                 add(TASSEL, cx, cy, r * 0.8f, r, 0f, gold, 0.9f)
+            }
+        }
+
+        fun crescents() {
+            val colors = intArrayOf(rgb(0xFFD54F), rgb(0xFFF1B8), rgb(0xFFFFFF), rgb(0xFFC107))
+            repeat(count(18)) {
+                val r = long * between(0.014f, 0.034f)
+                drawCrescent(x(), y(), r, pick(colors), between(0.7f, 0.97f), between(-0.9f, 0.9f))
+            }
+            repeat(count(22)) {
+                val r = long * between(0.004f, 0.012f)
+                add(STAR5, x(), y(), r, r, between(-0.4f, 0.4f), pick(colors), between(0.6f, 1f))
+            }
+        }
+
+        fun ketupat() {
+            val colors = intArrayOf(rgb(0x43A047), rgb(0x7CB342), rgb(0x2E7D32), rgb(0xFBC02D))
+            val n = count(9)
+            repeat(n) { i ->
+                val r = long * between(0.025f, 0.05f)
+                val cx = (i + between(0.15f, 0.85f)) / n * w
+                val cy = between(0.1f, 0.62f) * h
+                val hang = cy - r
+                if (hang > long * 0.002f) {
+                    add(HANG_LINE, cx, cy - r, hang, hang, 0f, null, 0.65f, stroke = rgb(0xFFFFFF), strokeWidth = long * 0.0013f / hang)
+                }
+                drawKetupat(cx, cy, r, pick(colors), between(-0.12f, 0.12f))
+            }
+        }
+
+        fun mosque() {
+            val f = 0.5f + amount / 100f
+            val u = minOf(w, h * 1.15f)
+            val cx = w / 2f
+            val ground = h
+            // A warm glow behind the skyline, then the moon and stars over it.
+            softDot(cx, h * 0.95f, u * 0.17f, rgb(0xFFB347), 0.3f * f, layers = 6)
+            drawCrescent(w * between(0.62f, 0.85f), h * between(0.08f, 0.26f), u * 0.05f, rgb(0xFFE082), 0.95f, between(-0.4f, 0.4f))
+            repeat(count(16)) {
+                val r = long * between(0.002f, 0.006f)
+                add(STAR5, x(), between(0.02f, 0.6f) * h, r, r, 0f, rgb(0xFFFFFF), between(0.55f, 1f))
+            }
+            val b = PathBuilder()
+            val hall = ground - u * 0.22f
+            b.rect(0f, ground - u * 0.05f, w, ground)
+            b.rect(cx - u * 0.3f, hall, cx + u * 0.3f, ground)
+            fun dome(x: Float, r: Float, ry: Float) {
+                b.moveTo(x - r, hall)
+                    .cubicTo(x - r, hall - ry * 0.5523f, x - r * 0.5523f, hall - ry, x, hall - ry)
+                    .cubicTo(x + r * 0.5523f, hall - ry, x + r, hall - ry * 0.5523f, x + r, hall)
+                    .close()
+            }
+            dome(cx, u * 0.15f, u * 0.17f)
+            b.rect(cx - u * 0.006f, hall - u * 0.24f, cx + u * 0.006f, hall - u * 0.16f)
+            dome(cx - u * 0.22f, u * 0.07f, u * 0.08f)
+            dome(cx + u * 0.22f, u * 0.07f, u * 0.08f)
+            for (side in floatArrayOf(-1f, 1f)) {
+                val mx = cx + side * u * 0.42f
+                val half = u * 0.015f
+                val top = ground - u * 0.56f
+                b.rect(mx - half, top, mx + half, ground)
+                b.rect(mx - half * 1.8f, top + u * 0.1f, mx + half * 1.8f, top + u * 0.115f)
+                b.polygon(mx - half * 1.3f, top, mx + half * 1.3f, top, mx, top - u * 0.08f)
+            }
+            ops += PathOp(place(0f, 0f, 1f, 1f, 0f), 0.95f, b.build(), rgb(0x0A0E18))
+        }
+
+        fun fanous() {
+            val colors = intArrayOf(rgb(0x00897B), rgb(0xC62828), rgb(0x6A1B9A), rgb(0xEF6C00), rgb(0x1565C0))
+            val n = count(8)
+            repeat(n) { i ->
+                val r = long * between(0.02f, 0.045f)
+                val cx = (i + between(0.15f, 0.85f)) / n * w
+                val cy = between(0.1f, 0.6f) * h
+                val top = cy - r * 1.4f
+                if (top > long * 0.002f) {
+                    add(HANG_LINE, cx, top, top, top, 0f, null, 0.65f, stroke = rgb(0xFFFFFF), strokeWidth = long * 0.0012f / top)
+                }
+                drawFanous(cx, cy, r, pick(colors))
+            }
+        }
+
+        fun eidGarland() {
+            val gold = rgb(0xFFD54F)
+            val n = count(9).coerceAtLeast(3)
+            val y0 = h * 0.02f
+            val sag = h * 0.06f
+            val rope = PathBuilder().moveTo(0f, y0).quadTo(w / 2f, y0 + 2f * sag, w, y0).build()
+            ops += PathOp(place(0f, 0f, 1f, 1f, 0f), 0.92f, rope, null, gold, long * 0.003f)
+            val greens = intArrayOf(rgb(0x43A047), rgb(0x7CB342), rgb(0x2E7D32))
+            val fanousColors = intArrayOf(rgb(0x00897B), rgb(0xC62828), rgb(0x6A1B9A))
+            for (i in 0 until n) {
+                val t = (i + 0.5f) / n
+                val px = w * t
+                val py = y0 + 4f * sag * t * (1f - t)
+                val r = long * between(0.02f, 0.032f)
+                val hang = long * between(0.012f, 0.03f)
+                line(px, py, (PI / 2).toFloat(), hang, long * 0.0014f, gold, 0.85f)
+                val cy = py + hang + r
+                when (i % 4) {
+                    0 -> drawKetupat(px, cy, r, pick(greens), 0f)
+                    1 -> drawCrescent(px, cy, r * 1.05f, gold, 0.95f, between(-0.3f, 0.3f))
+                    2 -> add(STAR5, px, cy, r, r, between(-0.3f, 0.3f), rgb(0xFFF1B8), 0.97f)
+                    else -> drawFanous(px, cy, r * 0.9f, pick(fanousColors))
+                }
             }
         }
 
