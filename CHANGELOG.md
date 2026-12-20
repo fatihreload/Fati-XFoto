@@ -1,5 +1,17 @@
 # Changelog
 
+## Overlays for children
+
+- A new section **Anak-anak** in **Effect**, after Sedih, with nine cute overlays: Beruang Lucu, Kucing Lucu, Bebek Kuning, Kepik, Lebah, Ikan Lucu (with bubbles), Es Krim, Planet Lucu (with stars and ringed planets) and Coretan Krayon (crayon scribbles).
+- The section also lists Konfeti, Balon, Gelembung, Pelangi, Kupu-kupu, Permen, Serpentin, Bunga Ceria, Bintang Senyum and Awan, which are the same overlays as in the Overlay section.
+- The Overlay section now lists only the general overlays. The saved format is unchanged.
+
+## Sad overlays
+
+- A new section **Sedih** in **Effect**, after Bahagia, with nine overlays for a gloomy mood: Air Mata (falling tears with wet tracks), Hujan di Jendela (drops on a window pane), Biru Sendu (a blue cast with dark corners), Awan Mendung, Kelopak Layu, Hati Patah, Payung (umbrellas drifting down), Bokeh Sendu and Kabut Sendu.
+- The section also lists Hujan, Hujan Badai, Salju, Daun Gugur and Kabut, which are the same overlays as in the Overlay section.
+- The Overlay section now lists only the general overlays. The saved format is unchanged.
+
 ## Happy overlays
 
 - A new section **Bahagia** in **Effect**, after Romantis, with nine cheerful overlays: Ledakan Konfeti (confetti, streamers and dots shot up from both lower corners), Serpentin, Senyum, Matahari Ceria (a smiling sun in a top corner), Bunga Ceria, Permen, Koin Emas, Topi Pesta and Bintang Senyum.

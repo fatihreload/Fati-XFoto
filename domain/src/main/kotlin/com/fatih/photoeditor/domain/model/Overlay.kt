@@ -56,7 +56,36 @@ enum class OverlayKind(val id: String) {
     COINS("coins"),
     PARTY_HATS("party_hats"),
     SMILE_STARS("smile_stars"),
+    TEARS("tears"),
+    WINDOW_RAIN("window_rain"),
+    BLUE_MOOD("blue_mood"),
+    DARK_CLOUDS("dark_clouds"),
+    WILTED_PETALS("wilted_petals"),
+    BROKEN_HEART("broken_heart"),
+    UMBRELLAS("umbrellas"),
+    DIM_BOKEH("dim_bokeh"),
+    DARK_FOG("dark_fog"),
+    BEARS("bears"),
+    CATS("cats"),
+    DUCKS("ducks"),
+    LADYBUGS("ladybugs"),
+    BEES("bees"),
+    FISH("fish"),
+    ICE_CREAM("ice_cream"),
+    PLANETS("planets"),
+    DOODLES("doodles"),
     ;
+
+    /** The overlays made for children; the screen lists them in a section of their own. */
+    val isKids: Boolean
+        get() = this == BEARS || this == CATS || this == DUCKS || this == LADYBUGS || this == BEES ||
+            this == FISH || this == ICE_CREAM || this == PLANETS || this == DOODLES
+
+    /** The overlays made for a gloomy mood; the screen lists them in a section of their own. */
+    val isSad: Boolean
+        get() = this == TEARS || this == WINDOW_RAIN || this == BLUE_MOOD || this == DARK_CLOUDS ||
+            this == WILTED_PETALS || this == BROKEN_HEART || this == UMBRELLAS || this == DIM_BOKEH ||
+            this == DARK_FOG
 
     /** The overlays made for joy; the screen lists them in a section of their own. */
     val isHappy: Boolean

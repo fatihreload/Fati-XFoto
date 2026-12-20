@@ -77,6 +77,24 @@ object OverlayScene {
             OverlayKind.COINS -> b.coins()
             OverlayKind.PARTY_HATS -> b.partyHats()
             OverlayKind.SMILE_STARS -> b.smileStars()
+            OverlayKind.TEARS -> b.tears()
+            OverlayKind.WINDOW_RAIN -> b.windowRain()
+            OverlayKind.BLUE_MOOD -> b.blueMood()
+            OverlayKind.DARK_CLOUDS -> b.darkClouds()
+            OverlayKind.WILTED_PETALS -> b.wiltedPetals()
+            OverlayKind.BROKEN_HEART -> b.brokenHeart()
+            OverlayKind.UMBRELLAS -> b.umbrellas()
+            OverlayKind.DIM_BOKEH -> b.dimBokeh()
+            OverlayKind.DARK_FOG -> b.darkFog()
+            OverlayKind.BEARS -> b.bears()
+            OverlayKind.CATS -> b.cats()
+            OverlayKind.DUCKS -> b.ducks()
+            OverlayKind.LADYBUGS -> b.ladybugs()
+            OverlayKind.BEES -> b.bees()
+            OverlayKind.FISH -> b.fish()
+            OverlayKind.ICE_CREAM -> b.iceCream()
+            OverlayKind.PLANETS -> b.planets()
+            OverlayKind.DOODLES -> b.doodles()
         }
         return b.ops
     }
@@ -314,6 +332,117 @@ object OverlayScene {
         .moveTo(0.2f, -0.35f).lineTo(-0.3f, 0.2f)
         .moveTo(-0.4f, 0.1f).lineTo(0.05f, 0.62f)
         .moveTo(0.4f, 0.1f).lineTo(-0.05f, 0.62f)
+        .build()
+
+    /** A drop of water with its point up. */
+    private val DROP: PathData = PathBuilder()
+        .moveTo(0f, -1f)
+        .cubicTo(0.2f, -0.5f, 0.7f, 0f, 0.7f, 0.35f)
+        .cubicTo(0.7f, 0.8f, 0.35f, 1f, 0f, 1f)
+        .cubicTo(-0.35f, 1f, -0.7f, 0.8f, -0.7f, 0.35f)
+        .cubicTo(-0.7f, 0f, -0.2f, -0.5f, 0f, -1f)
+        .close()
+        .build()
+
+    /** A jagged crack down the middle of a heart. */
+    private val CRACK: PathData = PathBuilder()
+        .moveTo(0.05f, -0.55f).lineTo(-0.12f, -0.3f).lineTo(0.1f, -0.1f)
+        .lineTo(-0.1f, 0.15f).lineTo(0.08f, 0.4f).lineTo(0f, 0.9f)
+        .build()
+
+    private val UMBRELLA_TOP: PathData = PathBuilder()
+        .moveTo(-1f, 0f)
+        .cubicTo(-1f, -0.55f, -0.55f, -1f, 0f, -1f)
+        .cubicTo(0.55f, -1f, 1f, -0.55f, 1f, 0f)
+        .quadTo(0.83f, 0.2f, 0.66f, 0f)
+        .quadTo(0.5f, 0.2f, 0.33f, 0f)
+        .quadTo(0.17f, 0.2f, 0f, 0f)
+        .quadTo(-0.17f, 0.2f, -0.33f, 0f)
+        .quadTo(-0.5f, 0.2f, -0.66f, 0f)
+        .quadTo(-0.83f, 0.2f, -1f, 0f)
+        .close()
+        .build()
+    private val UMBRELLA_RIBS: PathData = PathBuilder()
+        .moveTo(0f, -1f).lineTo(-0.66f, 0f)
+        .moveTo(0f, -1f).lineTo(-0.33f, 0f)
+        .moveTo(0f, -1f).lineTo(0f, 0f)
+        .moveTo(0f, -1f).lineTo(0.33f, 0f)
+        .moveTo(0f, -1f).lineTo(0.66f, 0f)
+        .build()
+    private val UMBRELLA_HANDLE: PathData = PathBuilder()
+        .moveTo(0f, 0f).lineTo(0f, 1f).cubicTo(0f, 1.4f, -0.4f, 1.4f, -0.4f, 1.1f)
+        .build()
+
+    // ---- Parts of the little animals and treats, in a unit box around the origin --------------------
+
+    private val CAT_EARS: PathData = PathBuilder()
+        .polygon(-0.9f, -0.15f, -0.6f, -1.05f, -0.1f, -0.75f)
+        .polygon(0.9f, -0.15f, 0.6f, -1.05f, 0.1f, -0.75f)
+        .build()
+    private val CAT_EARS_INNER: PathData = PathBuilder()
+        .polygon(-0.78f, -0.28f, -0.6f, -0.82f, -0.3f, -0.66f)
+        .polygon(0.78f, -0.28f, 0.6f, -0.82f, 0.3f, -0.66f)
+        .build()
+    private val CAT_MOUTH: PathData = PathBuilder()
+        .moveTo(0f, 0.2f).quadTo(-0.15f, 0.42f, -0.3f, 0.26f)
+        .moveTo(0f, 0.2f).quadTo(0.15f, 0.42f, 0.3f, 0.26f)
+        .build()
+    private val CAT_WHISKERS: PathData = PathBuilder()
+        .moveTo(-0.55f, 0.15f).lineTo(-1.15f, 0.02f)
+        .moveTo(-0.55f, 0.25f).lineTo(-1.15f, 0.3f)
+        .moveTo(0.55f, 0.15f).lineTo(1.15f, 0.02f)
+        .moveTo(0.55f, 0.25f).lineTo(1.15f, 0.3f)
+        .build()
+
+    private val LB_HEAD: PathData = PathBuilder().oval(0f, -0.82f, 0.42f, 0.36f).build()
+    private val LB_BODY: PathData = PathBuilder().oval(0f, 0.1f, 0.8f, 0.9f).build()
+    private val LB_LINE: PathData = PathBuilder().moveTo(0f, -0.75f).lineTo(0f, 1f).build()
+    private val LB_SPOTS: PathData = PathBuilder()
+        .oval(-0.42f, -0.12f, 0.17f, 0.17f).oval(0.42f, -0.12f, 0.17f, 0.17f)
+        .oval(-0.45f, 0.45f, 0.15f, 0.15f).oval(0.45f, 0.45f, 0.15f, 0.15f)
+        .oval(0f, 0.25f, 0.13f, 0.13f)
+        .build()
+    private val LB_ANTENNAE: PathData = PathBuilder()
+        .moveTo(-0.15f, -1.1f).lineTo(-0.38f, -1.5f)
+        .moveTo(0.15f, -1.1f).lineTo(0.38f, -1.5f)
+        .build()
+
+    private val BEE_BODY: PathData = PathBuilder().oval(0f, 0f, 0.75f, 0.5f).build()
+    private val BEE_STRIPES: PathData = PathBuilder().rect(-0.3f, -0.5f, -0.12f, 0.5f).rect(0.1f, -0.5f, 0.28f, 0.5f).build()
+    private val BEE_WINGS: PathData = PathBuilder().oval(-0.2f, -0.6f, 0.3f, 0.42f).oval(0.2f, -0.64f, 0.3f, 0.42f).build()
+    private val BEE_STINGER: PathData = PathBuilder().polygon(-0.74f, -0.08f, -1.05f, 0f, -0.74f, 0.08f).build()
+    private val BEE_ANTENNAE: PathData = PathBuilder()
+        .moveTo(0.62f, -0.35f).lineTo(0.8f, -0.7f)
+        .moveTo(0.5f, -0.4f).lineTo(0.55f, -0.78f)
+        .build()
+
+    private val FISH_BODY: PathData = PathBuilder().oval(0f, 0f, 0.8f, 0.5f).build()
+    private val FISH_TAIL: PathData = PathBuilder().polygon(-0.7f, 0f, -1.3f, -0.5f, -1.3f, 0.5f).build()
+    private val FISH_FIN: PathData = PathBuilder().polygon(-0.1f, -0.45f, 0.2f, -0.85f, 0.4f, -0.42f).build()
+    private val FISH_EYE: PathData = PathBuilder().oval(0.5f, -0.1f, 0.12f, 0.12f).build()
+    private val FISH_PUPIL: PathData = PathBuilder().oval(0.53f, -0.1f, 0.06f, 0.06f).build()
+    private val FISH_SMILE: PathData = PathBuilder().moveTo(0.55f, 0.15f).quadTo(0.7f, 0.28f, 0.78f, 0.12f).build()
+    private val FISH_STRIPE: PathData = PathBuilder().moveTo(0.1f, -0.45f).quadTo(0.28f, 0f, 0.1f, 0.45f).build()
+
+    private val ICE_CONE: PathData = PathBuilder().polygon(-0.55f, 0f, 0.55f, 0f, 0f, 1.7f).build()
+    private val ICE_WAFFLE: PathData = PathBuilder()
+        .moveTo(-0.4f, 0.2f).lineTo(0.2f, 0.9f).moveTo(0.4f, 0.2f).lineTo(-0.2f, 0.9f)
+        .moveTo(-0.15f, 0.05f).lineTo(0.3f, 0.55f).moveTo(0.15f, 0.05f).lineTo(-0.3f, 0.55f)
+        .build()
+    private val ICE_SCOOP_LOW: PathData = PathBuilder()
+        .oval(0f, -0.1f, 0.62f, 0.52f).oval(-0.4f, 0.14f, 0.2f, 0.22f).oval(0.1f, 0.2f, 0.18f, 0.2f).oval(0.42f, 0.12f, 0.17f, 0.2f)
+        .build()
+    private val ICE_SCOOP_HIGH: PathData = PathBuilder().oval(0f, -0.72f, 0.55f, 0.5f).build()
+    private val ICE_CHERRY: PathData = PathBuilder().oval(0f, -1.25f, 0.17f, 0.17f).build()
+    private val ICE_STALK: PathData = PathBuilder().moveTo(0f, -1.4f).quadTo(0.12f, -1.7f, 0.4f, -1.76f).build()
+    private val ICE_SPRINKLES: PathData = PathBuilder()
+        .moveTo(-0.25f, -1.0f).lineTo(-0.2f, -0.9f).moveTo(0.2f, -1.05f).lineTo(0.3f, -1.0f)
+        .moveTo(0f, -0.88f).lineTo(0.08f, -0.82f).moveTo(-0.38f, -0.7f).lineTo(-0.3f, -0.66f)
+        .moveTo(0.35f, -0.72f).lineTo(0.28f, -0.62f)
+        .build()
+
+    private val ZIGZAG: PathData = PathBuilder()
+        .moveTo(0f, 0f).lineTo(0.2f, -0.2f).lineTo(0.4f, 0.2f).lineTo(0.6f, -0.2f).lineTo(0.8f, 0.2f).lineTo(1f, 0f)
         .build()
 
     private val ROMANTIC_REDS = intArrayOf(0xB71C1C, 0xD32F2F, 0xE53935, 0xC2185B, 0xAD1457)
@@ -730,7 +859,10 @@ object OverlayScene {
             }
         }
 
-        fun clouds() {
+        fun clouds() = cloudBank(rgb(0xFFFFFF), 0.05f)
+
+        /** Soft clouds along the top of the picture, each made of overlapping discs in three layers. */
+        fun cloudBank(color: Int, perLayer: Float) {
             val f = 0.5f + amount / 100f
             repeat(count(7)) {
                 val width = long * between(0.25f, 0.5f)
@@ -746,7 +878,7 @@ object OverlayScene {
                     val grow = 1f + (2 - layer) * 0.25f
                     for (k in 0 until pieces) {
                         val dx = (k / (pieces - 1f) - 0.5f) * width
-                        add(CIRCLE, cx + dx, cy + lifts[k], radii[k] * grow, radii[k] * grow * 0.85f, 0f, rgb(0xFFFFFF), (0.05f * (layer + 1) * f).coerceAtMost(1f))
+                        add(CIRCLE, cx + dx, cy + lifts[k], radii[k] * grow, radii[k] * grow * 0.85f, 0f, color, (perLayer * (layer + 1) * f).coerceAtMost(1f))
                     }
                 }
             }
@@ -1167,8 +1299,296 @@ object OverlayScene {
             }
         }
 
-        fun fog() {
-            val perLayer = (0.04f + 0.07f * amount / 100f)
+        fun tears() {
+            val light = rgb(0xBFE3FF)
+            repeat(count(30)) {
+                val r = long * between(0.008f, 0.022f)
+                val cx = x()
+                val cy = y()
+                if (rnd.nextFloat() < 0.5f) {
+                    // The wet track the drop leaves above it.
+                    line(cx, cy - r, -(PI / 2).toFloat(), r * between(4f, 9f), long * 0.0014f, light, 0.25f)
+                }
+                add(DROP, cx, cy, r * 0.75f, r, 0f, light, between(0.55f, 0.85f), stroke = rgb(0xFFFFFF), strokeWidth = 0.06f)
+                add(CIRCLE, cx - r * 0.22f, cy + r * 0.1f, r * 0.12f, r * 0.24f, 0.3f, rgb(0xFFFFFF), 0.75f)
+            }
+        }
+
+        fun windowRain() {
+            val f = 0.5f + amount / 100f
+            tint(rgb(0x2A3A50), 0.16f * f)
+            repeat(count(70)) {
+                val r = long * between(0.003f, 0.012f)
+                val cx = x()
+                val cy = y()
+                if (r > long * 0.006f && rnd.nextFloat() < 0.5f) {
+                    line(cx, cy - r, -(PI / 2).toFloat(), r * between(6f, 14f), long * 0.0012f, rgb(0xDCE8F5), 0.2f)
+                }
+                add(DROP, cx, cy, r * 0.8f, r, 0f, rgb(0xFFFFFF), between(0.12f, 0.24f), stroke = rgb(0x9FB4C8), strokeWidth = 0.12f)
+                add(CIRCLE, cx - r * 0.22f, cy - r * 0.1f, r * 0.14f, r * 0.26f, 0.3f, rgb(0xFFFFFF), 0.65f)
+            }
+        }
+
+        fun blueMood() {
+            val f = 0.5f + amount / 100f
+            tint(rgb(0x1E2A44), 0.22f * f)
+            val corners = listOf(0f to 0f, w to 0f, 0f to h, w to h)
+            for ((cx, cy) in corners) softDot(cx, cy, long * 0.05f, rgb(0x0A1020), 0.32f * f, layers = 6)
+            repeat(count(30)) {
+                val r = long * between(0.001f, 0.003f)
+                add(CIRCLE, x(), y(), r, r, 0f, rgb(0xBFD3F2), between(0.25f, 0.6f))
+            }
+        }
+
+        fun darkClouds() {
+            tint(rgb(0x1A2230), 0.12f * amount / 100f)
+            cloudBank(rgb(0x3A4556), 0.08f)
+            repeat(count(40)) {
+                val length = long * between(0.02f, 0.045f)
+                add(CIRCLE, x(), y(), long * 0.0008f, length / 2f, 0.2f, rgb(0xDCE8F5), 0.3f)
+            }
+        }
+
+        fun wiltedPetals() {
+            val colors = intArrayOf(rgb(0x8D6E63), rgb(0x6D4C41), rgb(0x9E9E9E), rgb(0x6A5A7A), rgb(0x5D4037))
+            repeat(count(40)) {
+                val r = long * between(0.012f, 0.026f)
+                add(PETAL, x(), y(), r * between(0.4f, 0.75f), r, between(0f, 6.28f), pick(colors), between(0.7f, 0.9f))
+            }
+        }
+
+        fun brokenHeart() {
+            val colors = intArrayOf(rgb(0x8E2A3A), rgb(0x5C6B8A), rgb(0x5A3A6A), rgb(0x6B3A4A))
+            val gap = rgb(0x0A0E18)
+            repeat(count(6)) {
+                val r = long * between(0.03f, 0.06f)
+                val cx = x()
+                val cy = y()
+                val tilt = between(-0.3f, 0.3f)
+                val color = pick(colors)
+                add(HEART, cx, cy, r, r, tilt, color, 0.95f)
+                add(CRACK, cx, cy, r, r, tilt, null, 0.95f, stroke = gap, strokeWidth = 0.09f)
+                // Two small shards that have come away at the crack.
+                add(KNOT, cx + r * 0.2f, cy + r * 1.15f, r * 0.09f, r * 0.09f, tilt + 0.6f, color, 0.9f)
+                add(KNOT, cx - r * 0.15f, cy + r * 1.3f, r * 0.07f, r * 0.07f, tilt - 0.4f, color, 0.9f)
+                // A single tear under the heart.
+                add(DROP, cx + r * 0.5f, cy + r * 1.1f, r * 0.12f, r * 0.17f, 0f, rgb(0xBFE3FF), 0.8f)
+            }
+        }
+
+        fun umbrellas() {
+            val colors = intArrayOf(rgb(0x455A64), rgb(0x5C6BC0), rgb(0x6D4C7D), rgb(0x37474F), rgb(0x7A8CA5))
+            repeat(count(14)) {
+                val r = long * between(0.025f, 0.055f)
+                val cx = x()
+                val cy = y()
+                val tilt = between(-0.6f, 0.6f)
+                val color = pick(colors)
+                add(UMBRELLA_HANDLE, cx, cy, r, r, tilt, null, 0.95f, stroke = rgb(0x263238), strokeWidth = 0.07f)
+                add(UMBRELLA_TOP, cx, cy, r, r, tilt, color, 0.96f)
+                add(UMBRELLA_RIBS, cx, cy, r, r, tilt, null, 0.45f, stroke = rgb(0x0A0E18), strokeWidth = 0.03f)
+            }
+        }
+
+        fun dimBokeh() {
+            val f = 0.5f + amount / 100f
+            tint(rgb(0x0F1A30), 0.15f * f)
+            val colors = intArrayOf(rgb(0x6A8CCF), rgb(0x8E7CC3), rgb(0x9FB4C8), rgb(0x5C7C9C))
+            repeat(count(22)) {
+                val r = long * between(0.012f, 0.05f)
+                val color = pick(colors)
+                add(CIRCLE, x(), y(), r, r, 0f, color, between(0.1f, 0.22f), stroke = color, strokeWidth = 0.05f)
+            }
+        }
+
+        fun darkFog() {
+            tint(rgb(0x101828), 0.12f * (0.5f + amount / 100f))
+            fog(rgb(0x8A97A8), 1.5f)
+        }
+
+        fun bears() {
+            val furs = intArrayOf(rgb(0x8D6E63), rgb(0xBCAAA4), rgb(0xD7A86E), rgb(0xFFFFFF), rgb(0x6D4C41))
+            val dark = rgb(0x3E2723)
+            repeat(count(14)) {
+                val r = long * between(0.02f, 0.045f)
+                val cx = x()
+                val cy = y()
+                val fur = pick(furs)
+                for (side in floatArrayOf(-1f, 1f)) {
+                    add(CIRCLE, cx + side * r * 0.72f, cy - r * 0.72f, r * 0.38f, r * 0.38f, 0f, fur, 0.97f)
+                    add(CIRCLE, cx + side * r * 0.72f, cy - r * 0.72f, r * 0.2f, r * 0.2f, 0f, rgb(0xFFCCBC), 0.9f)
+                }
+                add(CIRCLE, cx, cy, r, r, 0f, fur, 0.97f)
+                add(CIRCLE, cx, cy + r * 0.32f, r * 0.46f, r * 0.36f, 0f, rgb(0xFFF3E0), 0.97f)
+                for (side in floatArrayOf(-1f, 1f)) {
+                    add(CIRCLE, cx + side * r * 0.64f, cy + r * 0.2f, r * 0.13f, r * 0.13f, 0f, rgb(0xFF8A80), 0.45f)
+                    add(CIRCLE, cx + side * r * 0.38f, cy - r * 0.12f, r * 0.09f, r * 0.09f, 0f, dark, 1f)
+                }
+                add(CIRCLE, cx, cy + r * 0.2f, r * 0.15f, r * 0.1f, 0f, dark, 1f)
+                add(SMILE_MOUTH, cx, cy + r * 0.2f, r * 0.3f, r * 0.3f, 0f, null, 0.95f, stroke = dark, strokeWidth = 0.12f)
+            }
+        }
+
+        fun cats() {
+            val furs = intArrayOf(rgb(0xFFA726), rgb(0xB0BEC5), rgb(0xFFFFFF), rgb(0x616161), rgb(0xFFE0B2))
+            val dark = rgb(0x3E2723)
+            repeat(count(14)) {
+                val r = long * between(0.02f, 0.045f)
+                val cx = x()
+                val cy = y()
+                val fur = pick(furs)
+                add(CAT_EARS, cx, cy, r, r, 0f, fur, 0.97f)
+                add(CAT_EARS_INNER, cx, cy, r, r, 0f, rgb(0xF8BBD0), 0.95f)
+                add(CIRCLE, cx, cy, r, r, 0f, fur, 0.97f)
+                for (side in floatArrayOf(-1f, 1f)) {
+                    add(CIRCLE, cx + side * r * 0.62f, cy + r * 0.22f, r * 0.13f, r * 0.13f, 0f, rgb(0xFF8A80), 0.45f)
+                    add(CIRCLE, cx + side * r * 0.38f, cy - r * 0.05f, r * 0.1f, r * 0.15f, 0f, dark, 1f)
+                    add(CIRCLE, cx + side * r * 0.35f, cy - r * 0.1f, r * 0.035f, r * 0.035f, 0f, rgb(0xFFFFFF), 1f)
+                }
+                add(KNOT, cx, cy + r * 0.15f, r * 0.07f, r * 0.06f, PI.toFloat(), rgb(0xEC407A), 1f)
+                add(CAT_MOUTH, cx, cy, r, r, 0f, null, 0.9f, stroke = dark, strokeWidth = 0.05f)
+                add(CAT_WHISKERS, cx, cy, r, r, 0f, null, 0.55f, stroke = dark, strokeWidth = 0.03f)
+            }
+        }
+
+        fun ducks() {
+            val dark = rgb(0x3E2723)
+            repeat(count(14)) {
+                val r = long * between(0.02f, 0.04f)
+                val cx = x()
+                val cy = y()
+                val d = if (rnd.nextBoolean()) 1f else -1f
+                val yellow = rgb(0xFFD740)
+                add(CIRCLE, cx, cy + r * 0.95f, r * 1.2f, r * 0.2f, 0f, null, 0.35f, stroke = rgb(0xFFFFFF), strokeWidth = 0.08f)
+                add(KNOT, cx - d * r * 1.05f, cy + r * 0.15f, r * 0.28f, r * 0.28f, -d * (PI / 2).toFloat(), yellow, 0.97f)
+                add(CIRCLE, cx, cy + r * 0.35f, r, r * 0.65f, 0f, yellow, 0.97f)
+                add(CIRCLE, cx - d * r * 0.1f, cy + r * 0.4f, r * 0.45f, r * 0.3f, d * 0.3f, rgb(0xFFC107), 0.95f)
+                add(CIRCLE, cx + d * r * 0.5f, cy - r * 0.45f, r * 0.5f, r * 0.5f, 0f, yellow, 0.97f)
+                add(CIRCLE, cx + d * r * 1.0f, cy - r * 0.38f, r * 0.27f, r * 0.13f, 0f, rgb(0xFF9800), 1f)
+                add(CIRCLE, cx + d * r * 0.62f, cy - r * 0.58f, r * 0.07f, r * 0.07f, 0f, dark, 1f)
+                add(CIRCLE, cx + d * r * 0.72f, cy - r * 0.3f, r * 0.1f, r * 0.1f, 0f, rgb(0xFF8A65), 0.5f)
+            }
+        }
+
+        fun ladybugs() {
+            val reds = intArrayOf(rgb(0xE53935), rgb(0xFF6F00), rgb(0xD32F2F))
+            val black = rgb(0x212121)
+            repeat(count(20)) {
+                val r = long * between(0.011f, 0.024f)
+                val cx = x()
+                val cy = y()
+                val a = between(0f, 6.28f)
+                add(LB_ANTENNAE, cx, cy, r, r, a, null, 0.9f, stroke = black, strokeWidth = 0.06f)
+                add(LB_HEAD, cx, cy, r, r, a, black, 0.97f)
+                add(LB_BODY, cx, cy, r, r, a, pick(reds), 0.97f)
+                add(LB_LINE, cx, cy, r, r, a, null, 0.95f, stroke = black, strokeWidth = 0.07f)
+                add(LB_SPOTS, cx, cy, r, r, a, black, 0.95f)
+            }
+        }
+
+        fun bees() {
+            val black = rgb(0x212121)
+            repeat(count(16)) {
+                val r = long * between(0.016f, 0.032f)
+                val cx = x()
+                val cy = y()
+                val d = if (rnd.nextBoolean()) 1f else -1f
+                val a = between(-0.5f, 0.5f)
+                add(BEE_WINGS, cx, cy, r * d, r, a, rgb(0xFFFFFF), 0.7f, stroke = rgb(0xB3E5FC), strokeWidth = 0.05f)
+                add(BEE_STINGER, cx, cy, r * d, r, a, black, 0.95f)
+                add(BEE_BODY, cx, cy, r * d, r, a, rgb(0xFFD740), 0.97f)
+                add(BEE_STRIPES, cx, cy, r * d, r, a, black, 0.95f)
+                add(BEE_ANTENNAE, cx, cy, r * d, r, a, null, 0.9f, stroke = black, strokeWidth = 0.04f)
+                add(CIRCLE, cx + d * r * 0.52f, cy + sin(a) * 0f - r * 0.12f, r * 0.09f, r * 0.09f, 0f, black, 1f)
+            }
+        }
+
+        fun fish() {
+            val colors = intArrayOf(rgb(0xFF9800), rgb(0x42A5F5), rgb(0xFFD740), rgb(0xF06292), rgb(0x26C6DA), rgb(0x66BB6A))
+            val dark = rgb(0x212121)
+            repeat(count(16)) {
+                val r = long * between(0.016f, 0.036f)
+                val cx = x()
+                val cy = y()
+                val d = if (rnd.nextBoolean()) 1f else -1f
+                val a = between(-0.4f, 0.4f)
+                val color = pick(colors)
+                add(FISH_TAIL, cx, cy, r * d, r, a, color, 0.95f)
+                add(FISH_FIN, cx, cy, r * d, r, a, color, 0.95f)
+                add(FISH_BODY, cx, cy, r * d, r, a, color, 0.97f)
+                add(FISH_STRIPE, cx, cy, r * d, r, a, null, 0.6f, stroke = rgb(0xFFFFFF), strokeWidth = 0.08f)
+                add(FISH_EYE, cx, cy, r * d, r, a, rgb(0xFFFFFF), 1f)
+                add(FISH_PUPIL, cx, cy, r * d, r, a, dark, 1f)
+                add(FISH_SMILE, cx, cy, r * d, r, a, null, 0.9f, stroke = dark, strokeWidth = 0.04f)
+                // A few bubbles rise from its mouth.
+                for (k in 1..3) {
+                    val br = r * 0.07f * (1f + 0.3f * k)
+                    add(CIRCLE, cx + d * r * (0.95f + 0.1f * k), cy - r * 0.25f * k, br, br, 0f, null, 0.7f, stroke = rgb(0xFFFFFF), strokeWidth = 0.25f)
+                }
+            }
+        }
+
+        fun iceCream() {
+            val scoops = intArrayOf(rgb(0xFF8FAF), rgb(0x80CBC4), rgb(0xFFF1B8), rgb(0x8D6E63), rgb(0xB39DDB))
+            val sprinkleColors = intArrayOf(rgb(0xFF5252), rgb(0x40C4FF), rgb(0xFFD740))
+            repeat(count(14)) {
+                val r = long * between(0.014f, 0.03f)
+                val cx = x()
+                val cy = y()
+                val a = between(-0.35f, 0.35f)
+                add(ICE_CONE, cx, cy, r, r, a, rgb(0xE0A96D), 0.97f)
+                add(ICE_WAFFLE, cx, cy, r, r, a, null, 0.7f, stroke = rgb(0xB57D3F), strokeWidth = 0.05f)
+                add(ICE_SCOOP_LOW, cx, cy, r, r, a, pick(scoops), 0.97f)
+                add(ICE_SCOOP_HIGH, cx, cy, r, r, a, pick(scoops), 0.97f)
+                add(ICE_SPRINKLES, cx, cy, r, r, a, null, 0.95f, stroke = pick(sprinkleColors), strokeWidth = 0.07f)
+                add(ICE_STALK, cx, cy, r, r, a, null, 0.95f, stroke = rgb(0x5D4037), strokeWidth = 0.05f)
+                add(ICE_CHERRY, cx, cy, r, r, a, rgb(0xD50000), 1f)
+            }
+        }
+
+        fun planets() {
+            val colors = intArrayOf(rgb(0xFF8A65), rgb(0x4FC3F7), rgb(0xBA68C8), rgb(0xFFD54F), rgb(0x81C784), rgb(0xF48FB1))
+            repeat(count(40)) {
+                val r = long * between(0.0012f, 0.003f)
+                add(CIRCLE, x(), y(), r, r, 0f, rgb(0xFFFFFF), between(0.5f, 1f))
+            }
+            repeat(count(8)) {
+                val r = long * between(0.015f, 0.04f)
+                val cx = x()
+                val cy = y()
+                val color = pick(colors)
+                val ringed = rnd.nextFloat() < 0.45f
+                val tilt = between(-0.5f, 0.5f)
+                if (ringed) add(CIRCLE, cx, cy, r * 1.8f, r * 0.45f, tilt, null, 0.85f, stroke = rgb(0xFFF1B8), strokeWidth = 0.22f)
+                add(CIRCLE, cx, cy, r, r, 0f, color, 0.97f)
+                add(CIRCLE, cx - r * 0.3f, cy - r * 0.25f, r * 0.2f, r * 0.2f, 0f, rgb(0xFFFFFF), 0.22f)
+                add(CIRCLE, cx + r * 0.35f, cy + r * 0.3f, r * 0.15f, r * 0.15f, 0f, rgb(0x000000), 0.15f)
+                if (ringed) add(HALF_RING, cx, cy, r * 1.8f, -r * 0.45f, tilt, null, 0.85f, stroke = rgb(0xFFF1B8), strokeWidth = 0.22f)
+            }
+        }
+
+        fun doodles() {
+            val colors = intArrayOf(rgb(0xFF5252), rgb(0xFFD740), rgb(0x40C4FF), rgb(0x69F0AE), rgb(0xE040FB), rgb(0xFF9100))
+            repeat(count(30)) {
+                val size = long * between(0.025f, 0.06f)
+                val cx = x()
+                val cy = y()
+                val a = between(0f, 6.28f)
+                val color = pick(colors)
+                val width = long * between(0.003f, 0.005f)
+                when (rnd.nextInt(6)) {
+                    0 -> add(ROSE_SPIRAL, cx, cy, size * 1.4f, size * 1.4f, a, null, 0.92f, stroke = color, strokeWidth = width / (size * 1.4f))
+                    1 -> add(ZIGZAG, cx, cy, size * 2f, size * 2f, a, null, 0.92f, stroke = color, strokeWidth = width / (size * 2f))
+                    2 -> add(WAVE, cx, cy, size * 2f, size * 2f, a, null, 0.92f, stroke = color, strokeWidth = width / (size * 2f))
+                    3 -> add(STAR5, cx, cy, size * 0.7f, size * 0.7f, a, null, 0.92f, stroke = color, strokeWidth = width / (size * 0.7f))
+                    4 -> add(HEART, cx, cy, size * 0.6f, size * 0.6f, a * 0.1f, null, 0.92f, stroke = color, strokeWidth = width / (size * 0.6f))
+                    else -> add(CIRCLE, cx, cy, size * 0.55f, size * 0.55f, 0f, null, 0.92f, stroke = color, strokeWidth = width / (size * 0.55f))
+                }
+            }
+        }
+
+        fun fog(color: Int = rgb(0xEFF3F7), strength: Float = 1f) {
+            val perLayer = (0.04f + 0.07f * amount / 100f) * strength
             repeat(14) {
                 val r = long * between(0.12f, 0.3f)
                 val cx = x()
@@ -1176,7 +1596,7 @@ object OverlayScene {
                 val cy = h * (0.4f + 0.6f * rnd.nextFloat())
                 for (i in 0 until 5) {
                     val shrink = 1f - 0.17f * i
-                    add(CIRCLE, cx, cy, r * shrink, r * shrink * 0.55f, 0f, rgb(0xEFF3F7), perLayer * 0.55f)
+                    add(CIRCLE, cx, cy, r * shrink, r * shrink * 0.55f, 0f, color, (perLayer * 0.55f).coerceAtMost(1f))
                 }
             }
         }
