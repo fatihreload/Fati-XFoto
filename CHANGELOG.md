@@ -1,5 +1,12 @@
 # Changelog
 
+## Scenery overlays
+
+- A new section **Pemandangan** in **Effect**, after Anak-anak, with ten landscapes and skies laid over the photo: Pegunungan (three ranges, snow on the far peaks), Matahari Terbenam (a warm sky, a low sun, birds and hills), Bulan Purnama, Pantai (sea, foam, sand and a palm), Pohon Kelapa, Hutan Pinus, Sawah (rice terraces under hazy mountains with palms), Kota Malam (a skyline with lit windows), Aurora and Padang Bunga.
+- The section also lists Pelangi, Awan, Bintang, Bintang Jatuh, Sinar Mentari, Kabut and Kunang-kunang, which are the same overlays as in the Overlay section.
+- For the landscapes the slider **Jumlah** sets how large and how strong they are, so a low value leaves more of the photo free. Its description now says so.
+- The Overlay section now lists only the general overlays. The saved format is unchanged.
+
 ## Overlays for children
 
 - A new section **Anak-anak** in **Effect**, after Sedih, with nine cute overlays: Beruang Lucu, Kucing Lucu, Bebek Kuning, Kepik, Lebah, Ikan Lucu (with bubbles), Es Krim, Planet Lucu (with stars and ringed planets) and Coretan Krayon (crayon scribbles).

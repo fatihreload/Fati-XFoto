@@ -74,7 +74,23 @@ enum class OverlayKind(val id: String) {
     ICE_CREAM("ice_cream"),
     PLANETS("planets"),
     DOODLES("doodles"),
+    MOUNTAINS("mountains"),
+    SUNSET("sunset"),
+    FULL_MOON("full_moon"),
+    BEACH("beach"),
+    PALMS("palms"),
+    PINE_FOREST("pine_forest"),
+    RICE_FIELD("rice_field"),
+    CITY_NIGHT("city_night"),
+    AURORA("aurora"),
+    FLOWER_FIELD("flower_field"),
     ;
+
+    /** The overlays that lay a landscape or a sky over the picture; the screen lists them in a section of their own. */
+    val isScenery: Boolean
+        get() = this == MOUNTAINS || this == SUNSET || this == FULL_MOON || this == BEACH || this == PALMS ||
+            this == PINE_FOREST || this == RICE_FIELD || this == CITY_NIGHT || this == AURORA ||
+            this == FLOWER_FIELD
 
     /** The overlays made for children; the screen lists them in a section of their own. */
     val isKids: Boolean

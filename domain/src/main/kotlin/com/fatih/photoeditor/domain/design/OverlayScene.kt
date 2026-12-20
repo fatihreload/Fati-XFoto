@@ -95,6 +95,16 @@ object OverlayScene {
             OverlayKind.ICE_CREAM -> b.iceCream()
             OverlayKind.PLANETS -> b.planets()
             OverlayKind.DOODLES -> b.doodles()
+            OverlayKind.MOUNTAINS -> b.mountains()
+            OverlayKind.SUNSET -> b.sunset()
+            OverlayKind.FULL_MOON -> b.fullMoon()
+            OverlayKind.BEACH -> b.beach()
+            OverlayKind.PALMS -> b.palms()
+            OverlayKind.PINE_FOREST -> b.pineForest()
+            OverlayKind.RICE_FIELD -> b.riceField()
+            OverlayKind.CITY_NIGHT -> b.cityNight()
+            OverlayKind.AURORA -> b.aurora()
+            OverlayKind.FLOWER_FIELD -> b.flowerField()
         }
         return b.ops
     }
@@ -444,6 +454,24 @@ object OverlayScene {
     private val ZIGZAG: PathData = PathBuilder()
         .moveTo(0f, 0f).lineTo(0.2f, -0.2f).lineTo(0.4f, 0.2f).lineTo(0.6f, -0.2f).lineTo(0.8f, 0.2f).lineTo(1f, 0f)
         .build()
+
+    // ---- Parts of landscapes ----------------------------------------------------------------------
+
+    /** A bird in flight seen from afar: two arcs joined in the middle. */
+    private val BIRD: PathData = PathBuilder().moveTo(-1f, 0.1f).quadTo(-0.5f, -0.6f, 0f, 0f).quadTo(0.5f, -0.6f, 1f, 0.1f).build()
+
+    /** A palm frond to the right of its stem: it rises, then its tip droops. */
+    private val FROND: PathData = PathBuilder().moveTo(0f, 0f).quadTo(0.5f, -0.34f, 1f, 0.22f).quadTo(0.5f, -0.07f, 0f, 0f).close().build()
+
+    /** A pine in three tiers on a short trunk. */
+    private val PINE: PathData = PathBuilder()
+        .polygon(0f, -1f, 0.45f, -0.35f, -0.45f, -0.35f)
+        .polygon(0f, -0.7f, 0.6f, 0.05f, -0.6f, 0.05f)
+        .polygon(0f, -0.4f, 0.75f, 0.45f, -0.75f, 0.45f)
+        .rect(-0.08f, 0.45f, 0.08f, 0.72f)
+        .build()
+
+    private val BLADE: PathData = PathBuilder().polygon(-0.5f, 0f, 0.5f, 0f, 0f, -1f).build()
 
     private val ROMANTIC_REDS = intArrayOf(0xB71C1C, 0xD32F2F, 0xE53935, 0xC2185B, 0xAD1457)
     private val ROMANTIC_PINKS = intArrayOf(0xFF4D79, 0xFF8FAF, 0xFFB3C7, 0xE5254F, 0xFFFFFF, 0xFFD6E0)
@@ -1404,6 +1432,284 @@ object OverlayScene {
         fun darkFog() {
             tint(rgb(0x101828), 0.12f * (0.5f + amount / 100f))
             fog(rgb(0x8A97A8), 1.5f)
+        }
+
+        // -- Landscapes: everything is placed from the bottom or the top edge ------------------------
+
+        private val twoPi = (2 * PI).toFloat()
+
+        /** How big a landscape is: 0.6 at the bottom of the slider, 1.4 at the top. */
+        val size: Float get() = 0.6f + 0.8f * amount / 100f
+
+        /** One value in 0..1 for every point of a ridge line: smooth hills, or peaky mountains. */
+        fun ridgeValue(t: Float, p1: Float, p2: Float, p3: Float, peaky: Boolean): Float {
+            val smooth = 0.5f + 0.5f * (0.6f * sin(twoPi * 1.3f * t + p1) + 0.4f * sin(twoPi * 2.7f * t + p2))
+            if (!peaky) return smooth
+            // Peaks where the sine crosses zero: its absolute value makes them sharp.
+            val peak = 1f - kotlin.math.abs(sin(PI.toFloat() * (2.4f * t + p3)))
+            return (0.65f * peak + 0.35f * smooth).coerceIn(0f, 1f)
+        }
+
+        /** The points (x, y pairs) of a ridge line across the picture whose valleys lie on [baseY] and peaks [amp] above it. */
+        fun ridge(baseY: Float, amp: Float, peaky: Boolean): FloatArray {
+            val p1 = between(0f, twoPi)
+            val p2 = between(0f, twoPi)
+            val p3 = between(0f, 1f)
+            val n = 64
+            val xy = FloatArray((n + 1) * 2)
+            for (i in 0..n) {
+                val t = i.toFloat() / n
+                xy[i * 2] = w * t
+                xy[i * 2 + 1] = baseY - amp * ridgeValue(t, p1, p2, p3, peaky)
+            }
+            return xy
+        }
+
+        fun fillRidge(xy: FloatArray, color: Int, opacity: Float) {
+            val b = PathBuilder().moveTo(0f, h + 2f)
+            for (i in 0 until xy.size / 2) b.lineTo(xy[i * 2], xy[i * 2 + 1])
+            b.lineTo(w, h + 2f).close()
+            ops += PathOp(place(0f, 0f, 1f, 1f, 0f), opacity, b.build(), color)
+        }
+
+        fun strokeRidge(xy: FloatArray, color: Int, opacity: Float, width: Float) {
+            val b = PathBuilder().moveTo(xy[0], xy[1])
+            for (i in 1 until xy.size / 2) b.lineTo(xy[i * 2], xy[i * 2 + 1])
+            ops += PathOp(place(0f, 0f, 1f, 1f, 0f), opacity, b.build(), null, color, width)
+        }
+
+        /** A palm: a curved trunk and a crown of fronds. [base] is where the trunk meets the ground. */
+        fun drawPalm(bx: Float, by: Float, height: Float, lean: Float, color: Int) {
+            val tx = bx + lean
+            val ty = by - height
+            val trunk = PathBuilder().moveTo(bx, by).quadTo(bx + lean * 0.05f, by - height * 0.6f, tx, ty).build()
+            ops += PathOp(place(0f, 0f, 1f, 1f, 0f), 0.97f, trunk, null, color, long * 0.011f)
+            val length = height * 0.42f
+            repeat(4) { i ->
+                val b = -1.5f + i * 0.55f + between(-0.1f, 0.1f)
+                add(FROND, tx, ty, length * between(0.85f, 1.1f), length * between(0.85f, 1.1f), b, color, 0.97f)
+                add(FROND, tx, ty, length * between(0.85f, 1.1f), -length * between(0.85f, 1.1f), PI.toFloat() - b, color, 0.97f)
+            }
+            repeat(3) { add(CIRCLE, tx + between(-1f, 1f) * length * 0.07f, ty + length * 0.07f, length * 0.06f, length * 0.06f, 0f, color, 1f) }
+        }
+
+        fun mountains() {
+            val far = ridge(h * 0.93f, h * 0.34f * size, peaky = true)
+            fillRidge(far, rgb(0x9FB4D8), 0.88f)
+            // Snow on the highest points of the far range.
+            val capW = w * 0.018f
+            for (i in 1 until far.size / 2 - 1) {
+                val y = far[i * 2 + 1]
+                if (y < h * 0.93f - h * 0.34f * size * 0.78f && y < far[i * 2 - 1] && y <= far[i * 2 + 3]) {
+                    val x = far[i * 2]
+                    val capH = h * 0.34f * size * 0.1f
+                    ops += PathOp(
+                        place(0f, 0f, 1f, 1f, 0f), 0.95f,
+                        PathBuilder().polygon(x - capW, y + capH, x, y, x + capW, y + capH).build(), rgb(0xFFFFFF),
+                    )
+                }
+            }
+            fillRidge(ridge(h * 0.97f, h * 0.26f * size, peaky = true), rgb(0x6D86B8), 0.93f)
+            fillRidge(ridge(h * 1.01f, h * 0.17f * size, peaky = false), rgb(0x2F4568), 0.97f)
+        }
+
+        fun sunset() {
+            val f = 0.5f + amount / 100f
+            // The sky warms toward the horizon: bands of orange, stronger the lower they lie.
+            val bands = 18
+            for (i in 0 until bands) {
+                val top = h * (1f - 0.7f * (i + 1) / bands)
+                add(SQUARE, 0f, top, w, h - top, 0f, rgb(0xFF7043), 0.02f * f)
+            }
+            tint(rgb(0xFF8A65), 0.04f * f)
+            val sx = w * between(0.3f, 0.7f)
+            val sy = h * between(0.62f, 0.74f)
+            val r = long * 0.055f
+            softDot(sx, sy, r * 0.8f, rgb(0xFFB347), 0.38f * f, layers = 6)
+            add(CIRCLE, sx, sy, r, r, 0f, rgb(0xFFE082), 1f)
+            add(CIRCLE, sx, sy, r * 0.8f, r * 0.8f, 0f, rgb(0xFFF3C0), 0.8f)
+            repeat(5) {
+                val s = long * between(0.012f, 0.022f)
+                add(BIRD, w * between(0.1f, 0.9f), h * between(0.12f, 0.42f), s, s, between(-0.3f, 0.3f), null, 0.85f, stroke = rgb(0x2A1A3A), strokeWidth = 0.12f)
+            }
+            fillRidge(ridge(h * 1.01f, h * 0.12f * size, peaky = false), rgb(0x2A1A3A), 0.95f)
+        }
+
+        fun fullMoon() {
+            val f = 0.5f + amount / 100f
+            tint(rgb(0x0A1630), 0.2f * f)
+            repeat(count(40)) {
+                val r = long * between(0.001f, 0.003f)
+                add(CIRCLE, x(), y(), r, r, 0f, rgb(0xFFFFFF), between(0.4f, 1f))
+            }
+            val cx = w * between(0.2f, 0.8f)
+            val cy = h * between(0.14f, 0.3f)
+            val r = long * (0.055f + 0.04f * amount / 100f)
+            softDot(cx, cy, r * 0.7f, rgb(0xFFF3C4), 0.3f, layers = 8)
+            add(CIRCLE, cx, cy, r, r, 0f, rgb(0xFFF6D0), 1f)
+            for ((dx, dy, cr) in listOf(Triple(-0.3f, -0.25f, 0.2f), Triple(0.3f, 0.1f, 0.25f), Triple(-0.15f, 0.4f, 0.14f), Triple(0.15f, -0.45f, 0.11f), Triple(-0.5f, 0.1f, 0.1f))) {
+                add(CIRCLE, cx + dx * r, cy + dy * r, cr * r, cr * r, 0f, rgb(0xE6D69A), 0.55f)
+            }
+        }
+
+        fun beach() {
+            val top = h * (1f - 0.3f * size)
+            val sea = intArrayOf(rgb(0x4FC3F7), rgb(0x29B6F6), rgb(0x0288D1))
+            for (i in 0 until 3) {
+                val edge = top + (h - top) * i * 0.27f
+                val phase = between(0f, twoPi)
+                val amp = h * 0.012f
+                val b = PathBuilder().moveTo(0f, h + 2f)
+                val pts = FloatArray(2 * 41)
+                for (k in 0..40) {
+                    val t = k / 40f
+                    pts[2 * k] = w * t
+                    pts[2 * k + 1] = edge + amp * sin(twoPi * 2.5f * t + phase)
+                    b.lineTo(pts[2 * k], pts[2 * k + 1])
+                }
+                b.lineTo(w, h + 2f).close()
+                ops += PathOp(place(0f, 0f, 1f, 1f, 0f), 0.42f, b.build(), sea[i])
+                if (i == 0) strokeRidge(pts, rgb(0xFFFFFF), 0.85f, long * 0.004f)
+            }
+            fillRidge(ridge(h * 1.02f, h * 0.07f * size, peaky = false), rgb(0xF1DFB0), 0.97f)
+            drawPalm(w * between(0.8f, 0.92f), h * 1.01f, h * 0.5f * size, -w * between(0.04f, 0.1f), rgb(0x263238))
+        }
+
+        fun palms() {
+            val color = rgb(0x14202A)
+            val n = count(3).coerceIn(2, 5)
+            repeat(n) { i ->
+                val left = i % 2 == 0
+                val bx = if (left) w * between(0.02f, 0.2f) else w * between(0.8f, 0.98f)
+                val lean = (if (left) 1f else -1f) * w * between(0.03f, 0.12f)
+                drawPalm(bx, h * 1.01f, h * between(0.35f, 0.6f) * size, lean, color)
+            }
+        }
+
+        fun pineForest() {
+            val rows = listOf(
+                Triple(0.07f, rgb(0x2E5E4A), 0.9f),
+                Triple(0.09f, rgb(0x1E4A36), 0.94f),
+                Triple(0.12f, rgb(0x10301F), 0.97f),
+            )
+            for ((row, spec) in rows.withIndex()) {
+                val (baseSize, color, opacity) = spec
+                val n = count(7)
+                for (i in 0 until n) {
+                    val r = long * baseSize * between(0.8f, 1.25f) * size
+                    val cx = (i + between(0f, 1f)) / n * w
+                    val cy = h - r * 0.55f - h * 0.035f * (rows.size - 1 - row)
+                    add(PINE, cx, cy, r, r, 0f, color, opacity)
+                }
+                // A band of mist between the rows of trees.
+                if (row < rows.size - 1) add(CIRCLE, w / 2f, h - h * 0.05f * (rows.size - row), w * 0.6f, h * 0.035f, 0f, rgb(0xFFFFFF), 0.16f)
+            }
+        }
+
+        fun riceField() {
+            fillRidge(ridge(h * 0.6f, h * 0.2f * size, peaky = true), rgb(0x9FB8D6), 0.75f)
+            val greens = intArrayOf(rgb(0x9CCC65), rgb(0x7CB342), rgb(0x558B2F), rgb(0x8BC34A), rgb(0xD4C84A))
+            for (i in 0 until 5) {
+                val xy = ridge(h * (0.7f + i * 0.075f), h * 0.035f * size, peaky = false)
+                fillRidge(xy, greens[(i + rnd.nextInt(2)) % greens.size], 0.96f)
+                strokeRidge(xy, rgb(0xDCEDC8), 0.6f, long * 0.0025f)
+            }
+            drawPalm(w * between(0.08f, 0.2f), h * 0.86f, h * 0.22f * size, w * 0.03f, rgb(0x1B5E20))
+            drawPalm(w * between(0.78f, 0.9f), h * 0.88f, h * 0.18f * size, -w * 0.025f, rgb(0x1B5E20))
+        }
+
+        fun cityNight() {
+            tint(rgb(0x0A1020), 0.14f * (0.5f + amount / 100f))
+            repeat(count(30)) {
+                val r = long * between(0.001f, 0.0028f)
+                add(CIRCLE, x(), between(0f, 0.5f) * h, r, r, 0f, rgb(0xFFFFFF), between(0.4f, 1f))
+            }
+            for (layer in 0 until 2) {
+                val color = if (layer == 0) rgb(0x1E2A44) else rgb(0x0F1626)
+                val maxH = h * (if (layer == 0) 0.26f else 0.34f) * size
+                var x = -w * 0.02f
+                while (x < w) {
+                    val bw = w * between(0.045f, 0.09f)
+                    val bh = maxH * between(0.3f, 1f)
+                    ops += PathOp(place(0f, 0f, 1f, 1f, 0f), if (layer == 0) 0.85f else 0.97f, PathBuilder().rect(x, h - bh, x + bw, h + 2f).build(), color)
+                    // The lit windows of the building, all in one path.
+                    val cell = bw * 0.24f
+                    val windows = PathBuilder()
+                    var any = false
+                    var wy = h - bh + cell
+                    while (wy < h - cell) {
+                        var wx = x + cell * 0.6f
+                        while (wx < x + bw - cell) {
+                            if (rnd.nextFloat() < 0.55f) {
+                                windows.rect(wx, wy, wx + cell * 0.5f, wy + cell * 0.6f)
+                                any = true
+                            }
+                            wx += cell
+                        }
+                        wy += cell * 1.5f
+                    }
+                    if (any) ops += PathOp(place(0f, 0f, 1f, 1f, 0f), 0.9f, windows.build(), rgb(0xFFD54F))
+                    x += bw * between(0.95f, 1.1f)
+                }
+            }
+        }
+
+        fun aurora() {
+            val f = 0.5f + amount / 100f
+            tint(rgb(0x050C20), 0.18f * f)
+            repeat(count(40)) {
+                val r = long * between(0.001f, 0.0026f)
+                add(CIRCLE, x(), between(0f, 0.6f) * h, r, r, 0f, rgb(0xFFFFFF), between(0.4f, 1f))
+            }
+            val colors = intArrayOf(rgb(0x69F0AE), rgb(0x26C6DA), rgb(0xB388FF), rgb(0x76FF03))
+            for (i in 0 until 4) {
+                val color = colors[i]
+                val top = h * (0.08f + 0.07f * i)
+                val thick = h * 0.11f * size
+                val phase = between(0f, twoPi)
+                val phase2 = between(0f, twoPi)
+                val n = 50
+                // Each ribbon is drawn three times, wider and fainter, so its edges are soft.
+                for (layer in 0 until 3) {
+                    val grow = (2 - layer) * 0.5f
+                    val b = PathBuilder()
+                    for (k in 0..n) {
+                        val t = k.toFloat() / n
+                        val y = top + h * 0.05f * sin(twoPi * 1.2f * t + phase) - thick * grow * 0.3f
+                        if (k == 0) b.moveTo(w * t, y) else b.lineTo(w * t, y)
+                    }
+                    for (k in n downTo 0) {
+                        val t = k.toFloat() / n
+                        val y = top + h * 0.05f * sin(twoPi * 1.2f * t + phase) + thick * (0.6f + 0.4f * sin(twoPi * 2f * t + phase2) + grow * 0.3f)
+                        b.lineTo(w * t, y)
+                    }
+                    b.close()
+                    ops += PathOp(place(0f, 0f, 1f, 1f, 0f), (0.05f + 0.03f * layer) * f, b.build(), color)
+                }
+            }
+        }
+
+        fun flowerField() {
+            val petals = intArrayOf(rgb(0xFF8FAF), rgb(0xFFFFFF), rgb(0xFFB74D), rgb(0xBA68C8), rgb(0x81D4FA), rgb(0xFFF176), rgb(0xEF5350))
+            val greens = intArrayOf(rgb(0x2E7D32), rgb(0x388E3C), rgb(0x1B5E20), rgb(0x43A047))
+            // Grass first, then the flowers standing in it.
+            repeat(count(80)) {
+                val bx = x()
+                val bh = h * between(0.03f, 0.1f) * size
+                add(BLADE, bx, h + 1f, long * between(0.003f, 0.006f), bh, between(-0.25f, 0.25f), pick(greens), 0.96f)
+            }
+            repeat(count(22)) {
+                val fx = x()
+                val stem = h * between(0.05f, 0.17f) * size
+                val r = long * between(0.01f, 0.022f) * (0.7f + 0.3f * stem / (h * 0.17f))
+                ops += PathOp(
+                    place(0f, 0f, 1f, 1f, 0f), 0.95f,
+                    PathBuilder().moveTo(fx, h + 1f).quadTo(fx + between(-0.02f, 0.02f) * w, h - stem * 0.5f, fx, h - stem).build(),
+                    null, rgb(0x2E7D32), long * 0.0035f,
+                )
+                add(FLOWER_PETALS, fx, h - stem, r, r, between(0f, 6.28f), pick(petals), 0.97f)
+                add(CIRCLE, fx, h - stem, r * 0.3f, r * 0.3f, 0f, rgb(0xFFC107), 1f)
+            }
         }
 
         fun bears() {
