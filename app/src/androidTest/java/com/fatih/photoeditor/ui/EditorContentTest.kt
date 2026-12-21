@@ -808,7 +808,7 @@ class EditorContentTest {
         assertTrue(effects().isNone)
     }
 
-    private val allTabs = listOf("Transform", "Sesuaikan", "Warna", "Filter", "Effect", "Retus")
+    private val allTabs = listOf("Transform", "Teks", "Sesuaikan", "Warna", "Filter", "Effect", "Retus")
 
     @Test
     fun allFiveTabsExistInThePortraitPanel() {

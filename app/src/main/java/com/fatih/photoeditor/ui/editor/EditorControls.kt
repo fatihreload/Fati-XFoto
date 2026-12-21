@@ -182,12 +182,13 @@ private fun ApplyButton(onAction: (EditAction) -> Unit) {
 }
 
 /** The groups of tools. The order is the order of the tab buttons. */
-enum class EditorTab { TRANSFORM, ADJUST, COLOR, FILTER, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
+enum class EditorTab { TRANSFORM, TEXT, ADJUST, COLOR, FILTER, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
 
 private data class TabSpec(val tab: EditorTab, val icon: Int, val label: Int)
 
 private val tabSpecs = listOf(
     TabSpec(EditorTab.TRANSFORM, R.drawable.ic_crop, R.string.tab_transform),
+    TabSpec(EditorTab.TEXT, R.drawable.ic_text, R.string.tab_text),
     TabSpec(EditorTab.ADJUST, R.drawable.ic_adjust, R.string.tab_adjust),
     TabSpec(EditorTab.COLOR, R.drawable.ic_color, R.string.tab_color),
     TabSpec(EditorTab.FILTER, R.drawable.ic_filter, R.string.tab_filter),

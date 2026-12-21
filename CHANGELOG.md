@@ -1,5 +1,12 @@
 # Changelog
 
+## A tab for text
+
+- A new tab **Teks** sits right next to Transform. It holds everything about the words on the photo: add and edit text, a list of the texts to pick from, 14 ready-made styles (Judul, Neon, Retro, Komik, Minimalis, Elegan, Sinema, Stiker, Tulisan tangan, Peringatan, Label, Bergaris bawah, Lembut, Kode), the font, bold, italic and alignment, colour, shadow, outline and a box behind the text, size and opacity, and duplicate, delete and order.
+- New text settings: HURUF BESAR, garis bawah, coret, letter spacing, line spacing, a rotation slider and a position row (top, middle, bottom). They draw the same in the preview and in the export.
+- The Teks tab edits the same design as the Desain tab, so both show one picture and share one undo history. The Desain tab no longer has a Teks chip; a text picked on the photo there still opens its controls.
+- Saved text is unchanged unless one of the new settings is used, so old edits open as before and plain text is still written the old way.
+
 ## Scenery overlays
 
 - A new section **Pemandangan** in **Effect**, after Anak-anak, with ten landscapes and skies laid over the photo: Pegunungan (three ranges, snow on the far peaks), Matahari Terbenam (a warm sky, a low sun, birds and hills), Bulan Purnama, Pantai (sea, foam, sand and a palm), Pohon Kelapa, Hutan Pinus, Sawah (rice terraces under hazy mountains with palms), Kota Malam (a skyline with lit windows), Aurora and Padang Bunga.

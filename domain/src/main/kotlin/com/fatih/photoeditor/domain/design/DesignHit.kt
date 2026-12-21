@@ -53,7 +53,10 @@ object DesignHit {
         return when (element) {
             is TextElement -> {
                 val size = p.size * unit
-                val block = TextLayout.measure(element.text, element.font, element.bold, element.italic, element.align, size, measurer)
+                val block = TextLayout.measure(
+                    element.shown, element.font, element.bold, element.italic, element.align, size, measurer,
+                    element.letterSpacing, element.lineSpacing,
+                )
                 val pad = size * TextLayout.PADDING
                 ElementBox(cx, cy, block.width / 2f + pad, block.height / 2f + pad * 0.4f, p.rotation)
             }

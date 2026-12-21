@@ -88,10 +88,18 @@ internal object DesignCodec {
         w.font.id, flag(w.bold), hex(w.color), w.opacity, w.size, w.position.id, flag(w.tiled), escape(w.text),
     ).joinToString(",")
 
+    /** font, bold, italic, align, and, only when something there differs from the default, the later five. */
+    private fun textStyle(e: TextElement): String {
+        val base = "${e.font.id},${flag(e.bold)},${flag(e.italic)},${e.align.id}"
+        val plain = !e.uppercase && !e.underline && !e.strikethrough && e.letterSpacing == 0f &&
+            e.lineSpacing == TextElement.DEFAULT_LINE_SPACING
+        return if (plain) base else "$base,${flag(e.uppercase)},${flag(e.underline)},${flag(e.strikethrough)},${e.letterSpacing},${e.lineSpacing}"
+    }
+
     private fun encodeElement(element: DesignElement): String = when (element) {
         is TextElement -> listOf(
             "T", element.id, placement(element.placement),
-            "${element.font.id},${flag(element.bold)},${flag(element.italic)},${element.align.id}",
+            textStyle(element),
             hex(element.color),
             element.shadow?.let { "${hex(it.color)},${it.opacity},${it.offsetX},${it.offsetY},${it.blur}" } ?: "-",
             element.outline?.let { "${hex(it.color)},${it.width}" } ?: "-",
@@ -195,7 +203,11 @@ internal object DesignCodec {
     private fun decodeText(v: List<String>): TextElement? {
         if (v.size != 9) return null
         val style = v[3].split(',')
-        if (style.size != 4) return null
+        // The first four pieces are the old text style; the five after them were added later.
+        if (style.size != 4 && style.size != 9) return null
+        val extras = style.size == 9
+        val letterSpacing = if (extras) style[7].toFloatOrNull() ?: return null else 0f
+        val lineSpacing = if (extras) style[8].toFloatOrNull() ?: return null else TextElement.DEFAULT_LINE_SPACING
         val shadow = when (v[5]) {
             "-" -> null
             else -> {
@@ -229,6 +241,11 @@ internal object DesignCodec {
             shadow = shadow,
             outline = outline,
             backdrop = backdrop,
+            uppercase = if (extras) flag(style[4]) ?: return null else false,
+            underline = if (extras) flag(style[5]) ?: return null else false,
+            strikethrough = if (extras) flag(style[6]) ?: return null else false,
+            letterSpacing = letterSpacing,
+            lineSpacing = lineSpacing,
         )
     }
 

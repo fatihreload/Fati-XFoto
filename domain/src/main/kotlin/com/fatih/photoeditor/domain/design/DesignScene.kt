@@ -57,7 +57,7 @@ object DesignScene {
         val size = p.size * unit
         val alpha = p.opacity / 100f
         val transform = Transforms.placed(p.cx * w, p.cy * h, p.rotation)
-        val block = TextLayout.measure(e.text, e.font, e.bold, e.italic, e.align, size, measurer)
+        val block = TextLayout.measure(e.shown, e.font, e.bold, e.italic, e.align, size, measurer, e.letterSpacing, e.lineSpacing)
         val ops = ArrayList<DrawOp>()
 
         e.backdrop?.let { color ->
@@ -91,6 +91,7 @@ object DesignScene {
                         fill = shadow.color,
                         stroke = if (strokeWidth > 0f) shadow.color else null,
                         strokeWidth = strokeWidth,
+                        letterSpacing = e.letterSpacing, underline = e.underline, strikethrough = e.strikethrough,
                     )
                 }
             }
@@ -104,6 +105,7 @@ object DesignScene {
                 fill = e.color,
                 stroke = e.outline?.color,
                 strokeWidth = e.outline?.let { it.width * size * 2f } ?: 0f,
+                letterSpacing = e.letterSpacing, underline = e.underline, strikethrough = e.strikethrough,
             )
         }
         return ops

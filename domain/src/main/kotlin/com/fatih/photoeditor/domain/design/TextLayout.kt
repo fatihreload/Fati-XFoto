@@ -32,11 +32,16 @@ object TextLayout {
         align: TextAlign,
         size: Float,
         measurer: TextMeasurer,
+        letterSpacing: Float = 0f,
+        lineSpacing: Float = LINE_SPACING,
     ): TextBlock {
         val lines = text.lines()
-        val widths = lines.map { if (it.isEmpty()) 0f else measurer.width(it, font, bold, italic, size) }
+        // Every letter gets the extra space after it, the last one too, as the graphics system adds it.
+        val widths = lines.map {
+            if (it.isEmpty()) 0f else (measurer.width(it, font, bold, italic, size) + letterSpacing * size * it.length).coerceAtLeast(0f)
+        }
         val width = (widths.maxOrNull() ?: 0f).coerceAtLeast(size * 0.3f)
-        val lineHeight = size * LINE_SPACING
+        val lineHeight = size * lineSpacing
         val height = lineHeight * lines.size
         val ascent = measurer.ascent(font, bold, italic) * size
         val descent = measurer.descent(font, bold, italic) * size

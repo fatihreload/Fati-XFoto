@@ -50,6 +50,8 @@ import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.design.DesignDefaults
 import com.fatih.photoeditor.domain.design.StickerCatalog
 import com.fatih.photoeditor.domain.design.StickerCategory
+import com.fatih.photoeditor.domain.design.TextStyle as TextLook
+import com.fatih.photoeditor.domain.design.TextStyles
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.model.Border
 import com.fatih.photoeditor.domain.model.BrushKind
@@ -140,7 +142,7 @@ class DesignSelection internal constructor(
 
 @Composable
 fun rememberDesignSelection(): DesignSelection {
-    val section = rememberSaveable { mutableIntStateOf(DesignSection.TEXT.ordinal) }
+    val section = rememberSaveable { mutableIntStateOf(DesignSection.STICKER.ordinal) }
     val selected = rememberSaveable { mutableStateOf("") }
     val brush = rememberSaveable { mutableIntStateOf(BrushKind.PEN.ordinal) }
     val color = rememberSaveable { mutableIntStateOf(0xFFE63946.toInt()) }
@@ -163,7 +165,7 @@ private fun PlacedElement.section(): DesignSection = when (this) {
 private enum class ElementAction { DUPLICATE, DELETE, FORWARD, BACKWARD }
 
 /** Changes to the design, kept in one place so every control reports them the same way. */
-private class DesignEditor(val design: Design, val onAction: (EditAction) -> Unit) {
+internal class DesignEditor(val design: Design, val onAction: (EditAction) -> Unit) {
     fun set(next: Design) = onAction(EditAction.SetDesign(next))
     fun live(next: Design) = onAction(EditAction.DesignLive(next))
     fun commit() = onAction(EditAction.DesignCommit)
@@ -196,10 +198,14 @@ fun DesignPanel(
     LaunchedEffect(chosen?.id) {
         chosen?.section()?.let { selection.section = it }
     }
+    // Text has a tab of its own, so this tab shows the text controls only for a text that was picked on the photo.
+    LaunchedEffect(selection.section, chosen?.id) {
+        if (selection.section == DesignSection.TEXT && chosen !is TextElement) selection.section = DesignSection.STICKER
+    }
 
     Column(modifier = sizing.verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp)) {
         ChipRow(
-            items = DesignSection.entries,
+            items = DesignSection.entries.filter { it != DesignSection.TEXT },
             selected = selection.section,
             label = { it.label() },
             onSelect = { section ->
@@ -242,7 +248,7 @@ fun DesignPanel(
 
 /** A block of controls inset from the panel's sides (the chip rows run edge to edge on their own). */
 @Composable
-private fun Padded(content: @Composable ColumnScope.() -> Unit) {
+internal fun Padded(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -336,7 +342,7 @@ private fun PickHint() {
 // ---- text --------------------------------------------------------------------------------------
 
 @Composable
-private fun TextSection(selection: DesignSelection, editor: DesignEditor, chosen: TextElement?) {
+internal fun TextSection(selection: DesignSelection, editor: DesignEditor, chosen: TextElement?) {
     var dialog by rememberSaveable { mutableStateOf(false) }
     Padded {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -364,10 +370,21 @@ private fun TextSection(selection: DesignSelection, editor: DesignEditor, chosen
         )
     }
     if (chosen == null) {
-        PickHint()
+        Padded { Hint(stringResource(R.string.design_hint_pick_text), Modifier.padding(top = 8.dp)) }
         return
     }
 
+    SectionLabel16(stringResource(R.string.design_text_styles))
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) {
+        items(TextStyles.all, key = { it.id }) { look ->
+            FontChip(look.label(), look.font, selected = false) {
+                editor.change<TextElement>(chosen.id) { look.applyTo(it) }
+            }
+        }
+    }
     SectionLabel16(stringResource(R.string.design_font))
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -406,10 +423,54 @@ private fun TextSection(selection: DesignSelection, editor: DesignEditor, chosen
             },
         )
     }
+    ChipRowBy(
+        items = TextToggle.entries,
+        isSelected = {
+            when (it) {
+                TextToggle.UPPERCASE -> chosen.uppercase
+                TextToggle.UNDERLINE -> chosen.underline
+                TextToggle.STRIKE -> chosen.strikethrough
+            }
+        },
+        label = { stringResource(it.label) },
+        onSelect = { toggle ->
+            editor.change<TextElement>(chosen.id) {
+                when (toggle) {
+                    TextToggle.UPPERCASE -> it.copy(uppercase = !it.uppercase)
+                    TextToggle.UNDERLINE -> it.copy(underline = !it.underline)
+                    TextToggle.STRIKE -> it.copy(strikethrough = !it.strikethrough)
+                }
+            }
+        },
+    )
     SectionLabel16(stringResource(R.string.design_color))
     ColorSwatches(selected = chosen.color, allowNone = false, onPick = { color ->
         if (color != null) editor.change<TextElement>(chosen.id) { it.copy(color = color) }
     })
+    Padded {
+        GradeSlider(
+            label = stringResource(R.string.design_letter_spacing),
+            description = stringResource(R.string.design_letter_spacing),
+            value = (chosen.letterSpacing * 100).roundToInt(),
+            min = -10,
+            max = 50,
+            valueText = "${(chosen.letterSpacing * 100).roundToInt()}%",
+            snapToZero = false,
+            onLive = { v -> editor.changeLive<TextElement>(chosen.id) { it.copy(letterSpacing = v / 100f) } },
+            onFinish = editor::commit,
+        )
+        GradeSlider(
+            label = stringResource(R.string.design_line_spacing),
+            description = stringResource(R.string.design_line_spacing),
+            value = (chosen.lineSpacing * 100).roundToInt(),
+            min = 80,
+            max = 250,
+            valueText = "${(chosen.lineSpacing * 100).roundToInt()}%",
+            snapToZero = false,
+            onLive = { v -> editor.changeLive<TextElement>(chosen.id) { it.copy(lineSpacing = v / 100f) } },
+            onFinish = editor::commit,
+        )
+    }
 
     Padded {
         SwitchRow(stringResource(R.string.design_shadow), chosen.shadow != null) { on ->
@@ -495,8 +556,60 @@ private fun TextSection(selection: DesignSelection, editor: DesignEditor, chosen
             if (color != null) editor.change<TextElement>(chosen.id) { it.copy(backdrop = color) }
         })
     }
+    Padded {
+        val turn = chosen.placement.rotation.roundToInt().coerceIn(-180, 180)
+        GradeSlider(
+            label = stringResource(R.string.design_rotation),
+            description = stringResource(R.string.design_rotation),
+            value = turn,
+            min = -180,
+            max = 180,
+            valueText = "$turn°",
+            snapToZero = true,
+            onLive = { v -> editor.live(editor.design.changed(chosen.id) { it.withPlacement(it.placement.copy(rotation = v.toFloat())) }) },
+            onFinish = editor::commit,
+        )
+    }
+    SectionLabel16(stringResource(R.string.design_position))
+    ChipRowBy(
+        items = TextPosition.entries,
+        isSelected = { false },
+        label = { stringResource(it.label) },
+        onSelect = { position ->
+            editor.set(editor.design.changed(chosen.id) { it.withPlacement(it.placement.copy(cx = 0.5f, cy = position.cy)) })
+        },
+    )
     PlacedControls(selection, editor, chosen, sizeMax = 40)
 }
+
+private enum class TextToggle(val label: Int) {
+    UPPERCASE(R.string.design_uppercase), UNDERLINE(R.string.design_underline), STRIKE(R.string.design_strikethrough),
+}
+
+private enum class TextPosition(val label: Int, val cy: Float) {
+    TOP(R.string.design_position_top, 0.15f), MIDDLE(R.string.design_position_middle, 0.5f),
+    BOTTOM(R.string.design_position_bottom, 0.85f),
+}
+
+@Composable
+private fun TextLook.label(): String = stringResource(
+    when (id) {
+        "headline" -> R.string.design_style_headline
+        "neon" -> R.string.design_style_neon
+        "retro" -> R.string.design_style_retro
+        "comic" -> R.string.design_style_comic
+        "minimal" -> R.string.design_style_minimal
+        "elegant" -> R.string.design_style_elegant
+        "cinema" -> R.string.design_style_cinema
+        "sticker" -> R.string.design_style_sticker
+        "handwriting" -> R.string.design_style_handwriting
+        "warning" -> R.string.design_style_warning
+        "label" -> R.string.design_style_label
+        "underline" -> R.string.design_style_underline
+        "soft" -> R.string.design_style_soft
+        else -> R.string.design_style_code
+    },
+)
 
 private enum class StyleChip(val label: Int) {
     BOLD(R.string.design_bold), ITALIC(R.string.design_italic),
@@ -504,7 +617,7 @@ private enum class StyleChip(val label: Int) {
 }
 
 @Composable
-private fun SectionLabel16(text: String) {
+internal fun SectionLabel16(text: String) {
     Box(modifier = Modifier.padding(horizontal = 16.dp)) { SectionLabel(text) }
 }
 

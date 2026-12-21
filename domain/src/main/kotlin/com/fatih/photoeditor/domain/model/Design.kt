@@ -198,11 +198,24 @@ data class TextElement(
     val outline: TextOutline? = null,
     /** A filled box behind the text, or null for none. */
     val backdrop: Int? = null,
+    /** Shows every letter as a capital; [text] itself keeps what was typed. */
+    val uppercase: Boolean = false,
+    val underline: Boolean = false,
+    val strikethrough: Boolean = false,
+    /** Extra space after every letter, in font sizes (0.1 is a tenth of the size). */
+    val letterSpacing: Float = 0f,
+    /** The height of a line, in font sizes. */
+    val lineSpacing: Float = DEFAULT_LINE_SPACING,
 ) : PlacedElement {
     override val isValid: Boolean
         get() = ID.matches(id) && placement.isValid && text.length in 1..MAX_LENGTH && text.isNotBlank() &&
             text.lines().size <= MAX_LINES && isRgb(color) && shadow?.isValid != false &&
-            outline?.isValid != false && isRgbOrNull(backdrop)
+            outline?.isValid != false && isRgbOrNull(backdrop) &&
+            letterSpacing.isFinite() && letterSpacing in MIN_LETTER_SPACING..MAX_LETTER_SPACING &&
+            lineSpacing.isFinite() && lineSpacing in MIN_LINE_SPACING..MAX_LINE_SPACING
+
+    /** The text as it is drawn. */
+    val shown: String get() = if (uppercase) text.uppercase() else text
 
     override fun withId(id: String): TextElement = copy(id = id)
     override fun withPlacement(placement: Placement): TextElement = copy(placement = placement.normalized())
@@ -210,6 +223,11 @@ data class TextElement(
     companion object {
         const val MAX_LENGTH = 300
         const val MAX_LINES = 12
+        const val DEFAULT_LINE_SPACING = 1.18f
+        const val MIN_LETTER_SPACING = -0.1f
+        const val MAX_LETTER_SPACING = 0.5f
+        const val MIN_LINE_SPACING = 0.8f
+        const val MAX_LINE_SPACING = 2.5f
     }
 }
 

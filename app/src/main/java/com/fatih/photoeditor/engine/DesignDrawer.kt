@@ -121,6 +121,10 @@ class DesignDrawer {
     private fun drawText(canvas: Canvas, op: TextOp) {
         paint.typeface = Typefaces.of(op.font, op.bold, op.italic)
         paint.textSize = op.size
+        // The paint is shared, so these are set for every piece of text, not only when they are on.
+        paint.letterSpacing = op.letterSpacing
+        paint.isUnderlineText = op.underline
+        paint.isStrikeThruText = op.strikethrough
         val stroke = op.stroke
         if (stroke != null && op.strokeWidth > 0f) {
             paint.style = Paint.Style.STROKE

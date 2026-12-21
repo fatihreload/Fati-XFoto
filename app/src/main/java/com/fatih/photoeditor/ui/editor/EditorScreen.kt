@@ -272,7 +272,7 @@ private fun ReadyEditor(
     // Likewise the Layer tab: the photo then moves layers and takes mask strokes.
     val layering = tab == EditorTab.LAYERS && !cropping
     // And the Desain tab: the photo then picks, moves and draws design elements.
-    val designing = tab == EditorTab.DESIGN && !cropping
+    val designing = (tab == EditorTab.DESIGN || tab == EditorTab.TEXT) && !cropping
 
     // Nothing stays picked once the tab is left, so no frame is left hanging on the photo.
     LaunchedEffect(designing) {
@@ -547,7 +547,7 @@ private fun PreviewArea(
     }
 }
 
-private enum class PanelMode { CROP, TRANSFORM, ADJUST, COLOR, FILTER, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
+private enum class PanelMode { CROP, TRANSFORM, TEXT, ADJUST, COLOR, FILTER, EFFECTS, RETOUCH, LAYERS, DESIGN, AI }
 
 @Composable
 private fun Controls(
@@ -573,6 +573,7 @@ private fun Controls(
     val draft = document.cropDraft
     val mode = when {
         draft != null -> PanelMode.CROP
+        tab == EditorTab.TEXT -> PanelMode.TEXT
         tab == EditorTab.ADJUST -> PanelMode.ADJUST
         tab == EditorTab.COLOR -> PanelMode.COLOR
         tab == EditorTab.FILTER -> PanelMode.FILTER
@@ -642,6 +643,13 @@ private fun Controls(
                 layers = document.effectiveState.layers,
                 missing = state.missingLayers,
                 controller = layers,
+                onAction = onAction,
+                landscape = landscape,
+                maxHeight = panelMaxHeight,
+            )
+            PanelMode.TEXT -> TextPanel(
+                selection = designSelection,
+                design = document.effectiveDesign,
                 onAction = onAction,
                 landscape = landscape,
                 maxHeight = panelMaxHeight,

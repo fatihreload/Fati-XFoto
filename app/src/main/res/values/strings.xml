@@ -518,6 +518,35 @@
     <string name="blend_luminosity">Luminositas</string>
 
     <!-- Stage 7: Desain -->
+    <string name="tab_text">Teks</string>
+    <string name="text_list">Teks di foto</string>
+    <string name="text_remove_all">Hapus semua teks</string>
+    <string name="design_hint_pick_text">Ketuk teks di foto untuk mengubahnya, atau tekan Tambah teks.</string>
+    <string name="design_text_styles">Gaya siap pakai</string>
+    <string name="design_style_headline">Judul</string>
+    <string name="design_style_neon">Neon</string>
+    <string name="design_style_retro">Retro</string>
+    <string name="design_style_comic">Komik</string>
+    <string name="design_style_minimal">Minimalis</string>
+    <string name="design_style_elegant">Elegan</string>
+    <string name="design_style_cinema">Sinema</string>
+    <string name="design_style_sticker">Stiker</string>
+    <string name="design_style_handwriting">Tulisan tangan</string>
+    <string name="design_style_warning">Peringatan</string>
+    <string name="design_style_label">Label</string>
+    <string name="design_style_underline">Bergaris bawah</string>
+    <string name="design_style_soft">Lembut</string>
+    <string name="design_style_code">Kode</string>
+    <string name="design_uppercase">HURUF BESAR</string>
+    <string name="design_underline">Garis bawah</string>
+    <string name="design_strikethrough">Coret</string>
+    <string name="design_letter_spacing">Jarak huruf</string>
+    <string name="design_line_spacing">Jarak baris</string>
+    <string name="design_rotation">Putar</string>
+    <string name="design_position">Posisi</string>
+    <string name="design_position_top">Atas</string>
+    <string name="design_position_middle">Tengah</string>
+    <string name="design_position_bottom">Bawah</string>
     <string name="tab_design">Desain</string>
     <string name="export_step_design">Menempelkan desain…</string>
     <string name="design_canvas_description">Foto dengan desain. Ketuk teks, stiker, atau bentuk untuk memilihnya, seret untuk memindahkan.</string>

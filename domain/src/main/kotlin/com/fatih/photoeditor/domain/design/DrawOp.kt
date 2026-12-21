@@ -55,6 +55,10 @@ data class TextOp(
     val fill: Int?,
     val stroke: Int? = null,
     val strokeWidth: Float = 0f,
+    /** Extra space after every letter, in font sizes. */
+    val letterSpacing: Float = 0f,
+    val underline: Boolean = false,
+    val strikethrough: Boolean = false,
 ) : DrawOp
 
 /**
