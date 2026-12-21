@@ -239,13 +239,13 @@ fun LayerPanel(
                 label = { it.label() },
                 onSelect = { selection.select(it) },
             )
-            Padded { Hint(stringResource(selection.mode.hint()), Modifier.padding(top = 8.dp)) }
+            LayerPanelPadded { Hint(stringResource(selection.mode.hint()), Modifier.padding(top = 8.dp)) }
             when (selection.mode) {
                 LayerMode.ARRANGE -> ArrangeControls(chosen, onAction)
-                LayerMode.BRUSH, LayerMode.ERASER -> Padded { BrushControls(selection) }
+                LayerMode.BRUSH, LayerMode.ERASER -> LayerPanelPadded { BrushControls(selection) }
                 LayerMode.SELECT -> SelectControls(selection, chosen, controller)
             }
-            Padded {
+            LayerPanelPadded {
                 MaskControls(chosen, controller, onAction)
                 if (chosen.id in missing) {
                     Text(
@@ -274,7 +274,7 @@ fun LayerPanel(
 
 /** A block of controls inset from the panel's sides (the chip rows run edge to edge on their own). */
 @Composable
-private fun Padded(content: @Composable ColumnScope.() -> Unit) {
+private fun LayerPanelPadded(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -474,7 +474,7 @@ private fun LayerButtons(layers: Layers, chosen: Layer?, controller: LayerContro
 
 @Composable
 private fun ArrangeControls(layer: Layer, onAction: (EditAction) -> Unit) {
-    Padded {
+    LayerPanelPadded {
         ArrangeSliders(layer, onAction)
     }
     ChipRow(
@@ -483,7 +483,7 @@ private fun ArrangeControls(layer: Layer, onAction: (EditAction) -> Unit) {
         label = { it.label() },
         onSelect = { onAction(EditAction.SetLayerBlend(layer.id, it)) },
     )
-    Padded {
+    LayerPanelPadded {
         ArrangeButtons(layer, onAction)
     }
 }
@@ -575,7 +575,7 @@ private fun SelectControls(selection: LayerSelection, layer: Layer, controller: 
         label = { it.label() },
         onSelect = { selection.selectShape(it) },
     )
-    Padded {
+    LayerPanelPadded {
         SelectSettings(selection, layer, controller)
     }
 }
