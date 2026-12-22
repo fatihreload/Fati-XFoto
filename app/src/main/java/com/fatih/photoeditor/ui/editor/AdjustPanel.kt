@@ -29,6 +29,8 @@ import com.fatih.photoeditor.R
 import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.model.AdjustmentKind
 import com.fatih.photoeditor.domain.model.Adjustments
+import com.fatih.photoeditor.domain.model.EffectKind
+import com.fatih.photoeditor.domain.model.Effects
 import com.fatih.photoeditor.ui.components.Pill
 import java.util.Locale
 import kotlin.math.abs
@@ -66,6 +68,24 @@ internal fun formatAdjustment(kind: AdjustmentKind, value: Int): String = when {
     else -> value.toString()
 }
 
+/** Strength used by the one-tap button; the slider under Effect > Detail fine-tunes it. */
+private const val QUICK_DENOISE = 60
+
+/** One tap turns noise reduction on or off. */
+@Composable
+private fun DenoisePill(effects: Effects, onAction: (EditAction) -> Unit, modifier: Modifier = Modifier) {
+    val on = effects[EffectKind.NOISE_REDUCTION] > 0
+    Pill(
+        text = stringResource(R.string.fx_noise_reduction),
+        selected = on,
+        onClick = {
+            val amount = if (on) 0 else QUICK_DENOISE
+            onAction(EditAction.SetEffects(effects.with(EffectKind.NOISE_REDUCTION, amount)))
+        },
+        modifier = modifier,
+    )
+}
+
 /** Portrait: a row of slider names and one big slider for the selected one. */
 @Composable
 fun AdjustmentPanel(
@@ -73,6 +93,7 @@ fun AdjustmentPanel(
     selected: AdjustmentKind,
     onSelect: (AdjustmentKind) -> Unit,
     onAction: (EditAction) -> Unit,
+    effects: Effects,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         LazyRow(
@@ -94,6 +115,7 @@ fun AdjustmentPanel(
         ) {
             ValueLabel(selected, adjustments[selected], onAction)
             Spacer(Modifier.weight(1f))
+            DenoisePill(effects, onAction)
             TextButton(
                 onClick = { onAction(EditAction.ResetAdjustments) },
                 enabled = !adjustments.isNone,
@@ -112,10 +134,11 @@ fun AdjustmentPanel(
 
 /** Landscape: every slider in a scrolling list. */
 @Composable
-fun AdjustmentList(adjustments: Adjustments, onAction: (EditAction) -> Unit) {
+fun AdjustmentList(adjustments: Adjustments, onAction: (EditAction) -> Unit, effects: Effects) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
+        DenoisePill(effects, onAction, Modifier.fillMaxWidth())
         for (kind in AdjustmentKind.entries) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

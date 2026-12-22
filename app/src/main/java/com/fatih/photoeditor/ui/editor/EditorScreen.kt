@@ -596,9 +596,9 @@ private fun Controls(
             }
             PanelMode.TRANSFORM -> if (landscape) ToolColumns(onAction) else ToolRow(onAction)
             PanelMode.ADJUST -> if (landscape) {
-                AdjustmentList(document.effectiveAdjustments, onAction)
+                AdjustmentList(document.effectiveAdjustments, onAction, document.effectiveEffects)
             } else {
-                AdjustmentPanel(document.effectiveAdjustments, selectedKind, onSelectKind, onAction)
+                AdjustmentPanel(document.effectiveAdjustments, selectedKind, onSelectKind, onAction, document.effectiveEffects)
             }
             PanelMode.COLOR -> ColorPanel(
                 grading = document.effectiveGrading,

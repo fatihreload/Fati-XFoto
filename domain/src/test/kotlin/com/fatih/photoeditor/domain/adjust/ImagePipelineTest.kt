@@ -287,6 +287,17 @@ class ImagePipelineTest {
         return out
     }
 
+    @Test
+    fun noiseReductionRemovesColourSpeckle() {
+        val random = kotlin.random.Random(7)
+        val source = IntArray(40 * 40) {
+            TestImages.argb(128 + random.nextInt(-20, 21), 128, 128 + random.nextInt(-20, 21))
+        }
+        val out = run(fx(EffectKind.NOISE_REDUCTION to 60), source, 40)
+        fun speckle(p: IntArray) = p.sumOf { kotlin.math.abs(TestImages.red(it) - TestImages.green(it)) }
+        assertTrue(speckle(out) < speckle(source) / 4)
+    }
+
     // ---- grain ----------------------------------------------------------------------------------------------
 
     @Test

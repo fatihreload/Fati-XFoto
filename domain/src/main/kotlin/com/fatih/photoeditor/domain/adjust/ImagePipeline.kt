@@ -51,7 +51,7 @@ class ImagePipeline(
 
     // Radii grow with the size of the finished picture, so a preview and an export look alike.
     private val longSide = frame.longSide.toFloat()
-    private val noiseRadius = if (noise > 0) (if (longSide >= LARGE_PICTURE) 2 else 1) else 0
+    private val noiseRadius = if (noise > 0) (if (longSide >= LARGE_PICTURE) 3 else 2) else 0
     private val sharpRadius = if (sharpness > 0) (longSide * SHARP_RADIUS).roundToInt().coerceIn(1, 3) else 0
     private val textureRadius = if (texture != 0) (longSide * TEXTURE_RADIUS).roundToInt().coerceIn(2, 6) else 0
 
@@ -88,6 +88,7 @@ class ImagePipeline(
     val needsAnalysis: Boolean = clarity != 0 || dehaze > 0
 
     private val noiseWeights: FloatArray = noiseWeightTable(noise)
+    private val chromaWeights: FloatArray = chromaWeightTable(noise)
     private val sharpGain = sharpness / 100f * SHARP_GAIN
     private val textureGain = texture / 100f * TEXTURE_GAIN
     private val clarityGain = clarity / 100f * CLARITY_GAIN
@@ -320,6 +321,8 @@ class ImagePipeline(
     /**
      * Averages each pixel with the neighbours that look like it (a sigma filter): flat areas lose
      * their speckle, strong edges stay because pixels across an edge get almost no weight.
+     * Brightness and colour are averaged separately. Coloured blotches are what stands out most in
+     * a noisy photo and the eye sees little colour detail, so colour is smoothed much harder.
      */
     private fun reduceNoise(src: IntArray, dst: IntArray, rows: Int) {
         val r = noiseRadius
@@ -329,10 +332,11 @@ class ImagePipeline(
                 val cr = (centre shr 16) and 0xFF
                 val cg = (centre shr 8) and 0xFF
                 val cb = centre and 0xFF
-                var sumW = 0f
-                var sumR = 0f
-                var sumG = 0f
-                var sumB = 0f
+                var lumaW = 0f
+                var lumaSum = 0f
+                var chromaW = 0f
+                var redSum = 0f
+                var blueSum = 0f
                 for (dy in -r..r) {
                     val row = (y + dy).coerceIn(0, rows - 1) * width
                     for (dx in -r..r) {
@@ -341,25 +345,33 @@ class ImagePipeline(
                         val qg = (q shr 8) and 0xFF
                         val qb = q and 0xFF
                         val d = (abs(qr - cr) + abs(qg - cg) + abs(qb - cb)) / 3
+                        val luma = LUMA_R * qr + LUMA_G * qg + LUMA_B * qb
                         val w = noiseWeights[d]
-                        sumW += w
-                        sumR += w * qr
-                        sumG += w * qg
-                        sumB += w * qb
+                        lumaW += w
+                        lumaSum += w * luma
+                        val c = chromaWeights[d]
+                        chromaW += c
+                        redSum += c * (qr - luma)
+                        blueSum += c * (qb - luma)
                     }
                 }
+                val luma = lumaSum / lumaW
+                val red = luma + redSum / chromaW
+                val blue = luma + blueSum / chromaW
+                val green = (luma - LUMA_R * red - LUMA_B * blue) / LUMA_G
                 dst[y * width + x] = (centre and ALPHA_MASK) or
-                    ((sumR / sumW + 0.5f).toInt().coerceIn(0, 255) shl 16) or
-                    ((sumG / sumW + 0.5f).toInt().coerceIn(0, 255) shl 8) or
-                    (sumB / sumW + 0.5f).toInt().coerceIn(0, 255)
+                    ((red + 0.5f).toInt().coerceIn(0, 255) shl 16) or
+                    ((green + 0.5f).toInt().coerceIn(0, 255) shl 8) or
+                    (blue + 0.5f).toInt().coerceIn(0, 255)
             }
         }
     }
 
-    private fun noiseWeightTable(amount: Int): FloatArray {
-        val sigma = 3f + 0.37f * amount
-        return FloatArray(256) { exp(-(it * it) / (2f * sigma * sigma)) }
-    }
+    private fun noiseWeightTable(amount: Int): FloatArray = gaussian(3f + 0.37f * amount)
+
+    private fun chromaWeightTable(amount: Int): FloatArray = gaussian(8f + 0.9f * amount)
+
+    private fun gaussian(sigma: Float) = FloatArray(256) { exp(-(it * it) / (2f * sigma * sigma)) }
 
     // ---- blur (edge blur and glow) --------------------------------------------------------------
 

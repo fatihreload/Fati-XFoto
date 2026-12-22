@@ -287,7 +287,7 @@
     <string name="fx_texture">Texture</string>
     <string name="fx_dehaze">Dehaze</string>
     <string name="fx_sharpness">Sharpness</string>
-    <string name="fx_noise_reduction">Noise reduction</string>
+    <string name="fx_noise_reduction">Hilangkan noise</string>
     <string name="fx_vignette_amount">Jumlah</string>
     <string name="fx_vignette_midpoint">Titik tengah</string>
     <string name="fx_vignette_feather">Kelembutan</string>

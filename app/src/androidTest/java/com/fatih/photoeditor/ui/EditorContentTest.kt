@@ -736,7 +736,7 @@ class EditorContentTest {
         showPortrait()
         openEffects()
         rule.onNodeWithText("Detail").performClick()
-        for (name in listOf("Clarity", "Texture", "Dehaze", "Sharpness", "Noise reduction")) {
+        for (name in listOf("Clarity", "Texture", "Dehaze", "Sharpness", "Hilangkan noise")) {
             rule.onNodeWithContentDescription(name).assertExists()
         }
     }
@@ -771,7 +771,7 @@ class EditorContentTest {
         openEffects()
         rule.onNodeWithText("Detail").performClick()
         rule.onNodeWithContentDescription("Sharpness").performTouchInput { swipeRight() }
-        rule.onNodeWithContentDescription("Noise reduction").performTouchInput { swipeRight() }
+        rule.onNodeWithContentDescription("Hilangkan noise").performTouchInput { swipeRight() }
         assertTrue(effects()[EffectKind.SHARPNESS] > 50)
         assertTrue(effects()[EffectKind.NOISE_REDUCTION] > 50)
     }

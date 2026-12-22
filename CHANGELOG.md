@@ -1,5 +1,10 @@
 # Changelog
 
+## Stronger noise removal
+
+- New **Hilangkan noise** button in the Adjust tab: one tap turns it on (strength 60), another turns it off. The slider with the same name (was "Noise reduction") is still under Effect > Detail.
+- The filter now smooths colour speckle much harder than brightness, and looks at a wider area.
+
 ## 22 new filters to make the subject look its best
 
 - Two new categories in the Filter tab. **Kecantikan** (9, for faces and skin): Kulit Porselen, Pipi Merona, Sun-Kissed, Kulit Kaca, Cantik Alami, Peach Blush, Bercahaya, Korea Lembut, Potret Tegas. They brighten and even out skin, soften texture and add a light glow, and never add texture or turn the picture dark or colourless.
