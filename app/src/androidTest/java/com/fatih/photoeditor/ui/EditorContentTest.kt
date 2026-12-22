@@ -30,6 +30,10 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.and
 import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +63,7 @@ import com.fatih.photoeditor.domain.model.RetouchTool
 import com.fatih.photoeditor.engine.FilterThumbnails
 import com.fatih.photoeditor.engine.SourceInfo
 import com.fatih.photoeditor.ui.editor.EditorContent
+import com.fatih.photoeditor.ui.editor.FILTER_GROUPS_TAG
 import com.fatih.photoeditor.ui.editor.LutController
 import com.fatih.photoeditor.ui.editor.RetouchController
 import com.fatih.photoeditor.ui.editor.RetouchMessage
@@ -573,6 +578,18 @@ class EditorContentTest {
         rule.onNodeWithText("Filter").performClick()
     }
 
+    /** Brings a category chip into view; the row scrolls, so the ones past the screen edge are not there yet. */
+    private fun scrollToFilterGroup(name: String) {
+        rule.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag(FILTER_GROUPS_TAG)))
+            .performScrollToNode(hasText(name))
+    }
+
+    /** Opens a category of the Filter tab; its filters are the only cards shown. */
+    private fun openFilterGroup(name: String) {
+        scrollToFilterGroup(name)
+        rule.onNodeWithText(name).performClick()
+    }
+
     @Test
     fun effectsTabOpensOnTheFilterSectionWithNoFilterChosen() {
         showPortrait()
@@ -605,9 +622,42 @@ class EditorContentTest {
     }
 
     @Test
+    fun theFilterTabShowsOneCategoryAtATimeLikeTheEffectTab() {
+        showPortrait()
+        openEffects()
+        // Every category is a chip; the first one is open and only its filters are listed.
+        for (name in listOf("Bioskop", "Potret & Wajah", "Klasik", "Analog", "Monokrom", "Alam", "HDR & Detail", "Nuansa Hangat", "Nuansa Dingin", "Matte & Pudar", "Profesional")) {
+            scrollToFilterGroup(name)
+            rule.onNodeWithText(name).assertExists()
+        }
+        scrollToFilterGroup("Bioskop")
+        rule.onNodeWithText("Sinematik").assertExists()
+        rule.onNodeWithText("Makanan").assertDoesNotExist()
+        openFilterGroup("Profesional")
+        rule.onNodeWithText("Makanan").assertExists()
+        rule.onNodeWithText("Sinematik").assertDoesNotExist()
+        // "No filter" is in every category.
+        rule.onNodeWithText("Tanpa filter").assertExists()
+    }
+
+    @Test
+    fun theCategoryOfTheChosenFilterIsMarkedAndOpensFirst() {
+        showPortrait()
+        openEffects()
+        openFilterGroup("Nuansa Hangat")
+        rule.onNodeWithText("Hangat").performClick()
+        rule.onNodeWithText("Nuansa Hangat •").assertExists()
+        // Looking at another category keeps the chosen filter and the mark on its own category.
+        openFilterGroup("Profesional")
+        assertEquals("warm", filter()?.id)
+        rule.onNodeWithText("Nuansa Hangat •").assertExists()
+    }
+
+    @Test
     fun theNoFilterCardRemovesTheFilter() {
         showPortrait()
         openEffects()
+        openFilterGroup("Nuansa Hangat")
         rule.onNodeWithText("Hangat").performClick()
         assertEquals("warm", filter()?.id)
         rule.onNodeWithText("Tanpa filter").performClick()
@@ -618,6 +668,7 @@ class EditorContentTest {
     fun draggingTheStrengthIsOneUndoStep() {
         showPortrait()
         openEffects()
+        openFilterGroup("Nuansa Dingin")
         rule.onNodeWithText("Dingin").performClick()
         rule.onNodeWithContentDescription("Intensitas filter").performTouchInput { swipeLeft() }
         assertTrue("strength ${filter()?.strength}", filter()!!.strength < 50)
@@ -629,11 +680,13 @@ class EditorContentTest {
     fun anotherFilterKeepsTheStrengthAlreadyChosen() {
         showPortrait()
         openEffects()
+        openFilterGroup("Nuansa Dingin")
         rule.onNodeWithText("Dingin").performClick()
         rule.runOnIdle {
             send(EditAction.FilterStrengthLive(40))
             send(EditAction.FilterStrengthCommit)
         }
+        openFilterGroup("Nuansa Hangat")
         rule.onNodeWithText("Hangat").performClick()
         assertEquals(FilterSelection("warm", 40), filter())
     }
@@ -643,6 +696,7 @@ class EditorContentTest {
         showPortrait()
         openEffects()
         rule.onNodeWithText("Filter").assertExists()
+        openFilterGroup("Nuansa Hangat")
         rule.onNodeWithText("Hangat").performClick()
         rule.onNodeWithText("Filter •").assertExists()
     }
@@ -827,6 +881,7 @@ class EditorContentTest {
         showLandscape()
         openEffects()
         rule.onNodeWithText("Tanpa filter").assertExists()
+        openFilterGroup("Profesional")
         rule.onNodeWithText("Makanan").performScrollTo().performClick()
         assertEquals("food", filter()?.id)
         rule.onNodeWithContentDescription("Intensitas filter").assertExists()

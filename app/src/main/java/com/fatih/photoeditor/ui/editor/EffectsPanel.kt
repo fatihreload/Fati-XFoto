@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -50,6 +51,7 @@ import com.fatih.photoeditor.domain.editor.EditAction
 import com.fatih.photoeditor.domain.filter.EffectPreset
 import com.fatih.photoeditor.domain.filter.EffectPresetCatalog
 import com.fatih.photoeditor.domain.filter.FilterCatalog
+import com.fatih.photoeditor.domain.filter.FilterGroup
 import com.fatih.photoeditor.domain.filter.FilterPreset
 import com.fatih.photoeditor.domain.model.EffectKind
 import com.fatih.photoeditor.domain.model.Effects
@@ -71,16 +73,27 @@ val EFFECTS_TAB_SECTIONS = listOf(
 )
 
 /** Which section of the Effect tab is open; kept across rotation. */
-class EffectsSelection internal constructor(private val sectionState: MutableIntState) {
+class EffectsSelection internal constructor(
+    private val sectionState: MutableIntState,
+    private val groupState: MutableIntState,
+) {
     var section: EffectsSection
         get() = EffectsSection.entries[sectionState.intValue.coerceIn(0, EffectsSection.entries.lastIndex)]
         set(value) { sectionState.intValue = value.ordinal }
+
+    /** The category of the Filter tab the person opened, or null while none was: then the chosen filter's own shows. */
+    var filterGroup: FilterGroup?
+        get() = FilterGroup.entries.getOrNull(groupState.intValue)
+        set(value) { groupState.intValue = value?.ordinal ?: NO_GROUP }
 }
+
+private const val NO_GROUP = -1
 
 @Composable
 fun rememberEffectsSelection(): EffectsSelection {
     val section = rememberSaveable { mutableIntStateOf(0) }
-    return remember(section) { EffectsSelection(section) }
+    val group = rememberSaveable { mutableIntStateOf(NO_GROUP) }
+    return remember(section, group) { EffectsSelection(section, group) }
 }
 
 private val DETAIL_KINDS = listOf(
@@ -153,7 +166,9 @@ fun EffectsPanel(
         )
         Spacer(Modifier.size(4.dp))
         when (current) {
-            EffectsSection.FILTER -> FilterSection(filter, thumbnails, onAction, landscape)
+            EffectsSection.FILTER -> FilterSection(
+                filter, thumbnails, selection.filterGroup, { selection.filterGroup = it }, onAction, landscape,
+            )
             EffectsSection.EFFECT ->
                 EffectSliders(effects, EFFECT_KINDS, hint = stringResource(R.string.fx_effect_hint), onAction = onAction)
             EffectsSection.DETAIL -> EffectSliders(effects, DETAIL_KINDS, hint = null, onAction = onAction)
@@ -178,6 +193,8 @@ fun EffectsPanel(
 private fun FilterSection(
     filter: FilterSelection?,
     thumbnails: FilterThumbnails?,
+    openedGroup: FilterGroup?,
+    onSelectGroup: (FilterGroup) -> Unit,
     onAction: (EditAction) -> Unit,
     landscape: Boolean,
 ) {
@@ -186,7 +203,11 @@ private fun FilterSection(
         val next = id?.let { FilterSelection(it, filter?.strength ?: FilterSelection.MAX_STRENGTH) }
         onAction(EditAction.SetFilter(next))
     }
-    val cards: List<FilterPreset?> = listOf<FilterPreset?>(null) + FilterCatalog.all
+    // Until the person opens a category, the one holding the chosen filter shows, so a saved filter is in sight.
+    val chosenGroup = filter?.let { FilterCatalog.find(it.id)?.group }
+    val group = openedGroup ?: chosenGroup ?: FilterGroup.entries.first()
+    // "No filter" stays in every category, so the filter can be taken off from wherever the person is.
+    val cards: List<FilterPreset?> = listOf<FilterPreset?>(null) + FilterCatalog.all.filter { it.group == group }
 
     val strengthControl: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -214,6 +235,17 @@ private fun FilterSection(
             modifier = modifier,
         )
     }
+
+    // The categories, shown like the sections of the Effect tab; a dot marks the one holding the chosen filter.
+    Box(modifier = Modifier.testTag(FILTER_GROUPS_TAG)) {
+        ChipRow(
+            items = FilterGroup.entries,
+            selected = group,
+            label = { item -> if (item == chosenGroup) "${item.label()} •" else item.label() },
+            onSelect = onSelectGroup,
+        )
+    }
+    Spacer(Modifier.size(4.dp))
 
     if (landscape) {
         strengthControl()
@@ -244,6 +276,9 @@ private fun FilterSection(
 }
 
 private const val NO_FILTER_KEY = "no-filter"
+
+/** Test tag of the row of filter categories. */
+const val FILTER_GROUPS_TAG = "filter-groups"
 
 @Composable
 private fun FilterCard(
@@ -744,6 +779,23 @@ private fun EffectKind.description(): String = stringResource(
         EffectKind.FADE -> R.string.fx_fade
         EffectKind.DUOTONE -> R.string.fx_duotone
         EffectKind.DUOTONE_HUE -> R.string.fx_duotone_hue
+    },
+)
+
+@Composable
+private fun FilterGroup.label(): String = stringResource(
+    when (this) {
+        FilterGroup.CINEMATIC -> R.string.filter_group_cinematic
+        FilterGroup.PORTRAIT -> R.string.filter_group_portrait
+        FilterGroup.VINTAGE -> R.string.filter_group_vintage
+        FilterGroup.FILM -> R.string.filter_group_film
+        FilterGroup.BLACK_WHITE -> R.string.filter_group_bw
+        FilterGroup.LANDSCAPE -> R.string.filter_group_landscape
+        FilterGroup.HDR -> R.string.filter_group_hdr
+        FilterGroup.WARM -> R.string.filter_group_warm
+        FilterGroup.COOL -> R.string.filter_group_cool
+        FilterGroup.MATTE -> R.string.filter_group_matte
+        FilterGroup.PROFESSIONAL -> R.string.filter_group_professional
     },
 )
 

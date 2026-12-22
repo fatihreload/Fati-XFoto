@@ -307,6 +307,17 @@
     <string name="fx_duotone_hue">Warna duotone</string>
     <string name="fx_effect_hint">Glow membuat bagian terang berpendar. Blur tepi menjaga tengah foto tetap tajam. RGB split menggeser merah dan biru ke arah tepi. Warna duotone hanya berlaku saat Duotone di atas 0.</string>
     <string name="filter_none">Tanpa filter</string>
+    <string name="filter_group_cinematic">Bioskop</string>
+    <string name="filter_group_portrait">Potret &amp; Wajah</string>
+    <string name="filter_group_vintage">Klasik</string>
+    <string name="filter_group_film">Analog</string>
+    <string name="filter_group_bw">Monokrom</string>
+    <string name="filter_group_landscape">Alam</string>
+    <string name="filter_group_hdr">HDR &amp; Detail</string>
+    <string name="filter_group_warm">Nuansa Hangat</string>
+    <string name="filter_group_cool">Nuansa Dingin</string>
+    <string name="filter_group_matte">Matte &amp; Pudar</string>
+    <string name="filter_group_professional">Profesional</string>
     <string name="filter_strength">Intensitas filter</string>
     <string name="filter_note">Gambar kecil memperlihatkan filter pada foto tanpa edit lain. Filter dipasang di atas edit Anda.</string>
     <string name="filter_cinematic">Sinematik</string>

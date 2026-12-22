@@ -1,5 +1,12 @@
 # Changelog
 
+## Filter categories
+
+- The **Filter** tab now has a row of categories like the sections of the Effect tab: Bioskop, Potret & Wajah, Klasik, Analog, Monokrom, Alam, HDR & Detail, Nuansa Hangat, Nuansa Dingin, Matte & Pudar and Profesional. Only the filters of the open category are listed.
+- **Tanpa filter** stays first in every category, so the filter can be taken off from anywhere.
+- Until a category is opened, the one holding the chosen filter shows (also for a saved edit), and a dot marks that category while another is open. The choice is kept across rotation.
+- Category names differ from filter names on purpose, so a name never means two things on screen.
+
 ## A tab for text
 
 - A new tab **Teks** sits right next to Transform. It holds everything about the words on the photo: add and edit text, a list of the texts to pick from, 14 ready-made styles (Judul, Neon, Retro, Komik, Minimalis, Elegan, Sinema, Stiker, Tulisan tangan, Peringatan, Label, Bergaris bawah, Lembut, Kode), the font, bold, italic and alignment, colour, shadow, outline and a box behind the text, size and opacity, and duplicate, delete and order.
