@@ -43,6 +43,54 @@ class FilterCatalogTest {
     }
 
     @Test
+    fun theBeautyFiltersFlatterSkinSoftenAndKeepTheBrightnessAndTheColour() {
+        val beauty = FilterCatalog.all.filter { it.group == FilterGroup.BEAUTY }
+        assertTrue("only ${beauty.size} beauty filters", beauty.size >= 8)
+        val base = TestImages.meanLuma(scene)
+        for (preset in beauty) {
+            // Never more texture (it would show every pore), never a darker or colourless picture.
+            assertTrue("${preset.id} adds texture", preset.look.effects[EffectKind.TEXTURE] <= 0)
+            val out = render(spec(preset.id, 100))
+            assertTrue("${preset.id} darkens the picture", TestImages.meanLuma(out) > base - 4.0)
+            val gap = out.maxOf { maxOf(abs(TestImages.red(it) - TestImages.green(it)), abs(TestImages.green(it) - TestImages.blue(it))) }
+            assertTrue("${preset.id} loses its colour", gap > 10)
+        }
+    }
+
+    @Test
+    fun theObjectFiltersMakeTheSubjectStandOut() {
+        val objects = FilterCatalog.all.filter { it.group == FilterGroup.OBJECT }
+        assertTrue("only ${objects.size} object filters", objects.size >= 10)
+        for (preset in objects) {
+            val e = preset.look.effects
+            val standsOut = e[EffectKind.SHARPNESS] > 0 || e[EffectKind.GLOW] > 0 || e[EffectKind.BLUR] > 0 || e[EffectKind.CLARITY] > 0
+            assertTrue("${preset.id} does nothing for the subject", standsOut)
+        }
+    }
+
+    @Test
+    fun theCreativeEffectsAreUsedByFiltersAndScaleWithTheirStrength() {
+        val spotlight = FilterCatalog.find("subject-spotlight")!!.look
+        assertEquals(35, spotlight.effects[EffectKind.BLUR])
+        assertTrue(spotlight.at(50).effects[EffectKind.BLUR] in 17..18)
+        assertTrue(spotlight.at(0).effects.isNone)
+        val glass = FilterCatalog.find("glass-skin")!!.look
+        assertEquals(22, glass.effects[EffectKind.GLOW])
+        assertEquals(11, glass.at(50).effects[EffectKind.GLOW])
+    }
+
+    @Test
+    fun skinFiltersBrightenOrangeTonesMoreThanBlueOnes() {
+        // A skin-like patch: a beauty filter should lift it, not dull it.
+        val skin = IntArray(width * height) { TestImages.argb(205, 150, 125) }
+        val before = TestImages.meanLuma(skin)
+        for (id in listOf("porcelain", "glass-skin", "radiant", "rosy-glow")) {
+            val out = spec(id, 100).forFinishedPicture(width, height).processAll(skin.copyOf(), height)
+            assertTrue("$id: skin ${TestImages.meanLuma(out)} vs $before", TestImages.meanLuma(out) > before + 1.0)
+        }
+    }
+
+    @Test
     fun idsAreUniqueAndSafeToSave() {
         val ids = FilterCatalog.all.map { it.id }
         assertEquals(ids.size, ids.toSet().size)

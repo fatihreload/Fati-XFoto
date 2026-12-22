@@ -626,7 +626,7 @@ class EditorContentTest {
         showPortrait()
         openEffects()
         // Every category is a chip; the first one is open and only its filters are listed.
-        for (name in listOf("Bioskop", "Potret & Wajah", "Klasik", "Analog", "Monokrom", "Alam", "HDR & Detail", "Nuansa Hangat", "Nuansa Dingin", "Matte & Pudar", "Profesional")) {
+        for (name in listOf("Bioskop", "Potret & Wajah", "Kecantikan", "Objek Indah", "Klasik", "Analog", "Monokrom", "Alam", "HDR & Detail", "Nuansa Hangat", "Nuansa Dingin", "Matte & Pudar", "Profesional")) {
             scrollToFilterGroup(name)
             rule.onNodeWithText(name).assertExists()
         }
@@ -638,6 +638,20 @@ class EditorContentTest {
         rule.onNodeWithText("Sinematik").assertDoesNotExist()
         // "No filter" is in every category.
         rule.onNodeWithText("Tanpa filter").assertExists()
+    }
+
+    @Test
+    fun theBeautyAndObjectCategoriesListTheirNewFilters() {
+        showPortrait()
+        openEffects()
+        openFilterGroup("Kecantikan")
+        rule.onNodeWithText("Kulit Porselen").assertExists()
+        rule.onNodeWithText("Sinematik").assertDoesNotExist()
+        openFilterGroup("Objek Indah")
+        rule.onNodeWithText("Bunga Mekar").assertExists()
+        rule.onNodeWithText("Bunga Mekar").performClick()
+        assertEquals("flower-bloom", filter()?.id)
+        rule.onNodeWithText("Objek Indah •").assertExists()
     }
 
     @Test

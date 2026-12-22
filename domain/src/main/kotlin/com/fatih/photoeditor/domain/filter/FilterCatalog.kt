@@ -37,7 +37,16 @@ import com.fatih.photoeditor.domain.model.Wheel
 import com.fatih.photoeditor.domain.model.WheelRange
 
 /** The kinds of filter, in the order the screen shows them. */
-enum class FilterGroup { CINEMATIC, PORTRAIT, VINTAGE, FILM, BLACK_WHITE, LANDSCAPE, HDR, WARM, COOL, MATTE, PROFESSIONAL }
+enum class FilterGroup {
+    CINEMATIC, PORTRAIT,
+
+    /** Looks that flatter a face: even, bright skin, soft texture, a little glow. */
+    BEAUTY,
+
+    /** Looks that make a thing look its best: food, flowers, jewellery, pets, sky and water. */
+    OBJECT,
+    VINTAGE, FILM, BLACK_WHITE, LANDSCAPE, HDR, WARM, COOL, MATTE, PROFESSIONAL,
+}
 
 /**
  * What a filter changes: the same parameters the sliders edit, so a filter is nothing but a
@@ -386,6 +395,102 @@ object FilterCatalog {
             adj(CONTRAST to 10, WHITES to 5, BLACKS to -5),
             ColorGrading.None,
             fx(EffectKind.CLARITY to 24, EffectKind.TEXTURE to 28, EffectKind.SHARPNESS to 35, EffectKind.NOISE_REDUCTION to 10))
+
+        // ---- Beauty: flattering looks for faces and skin ----------------------------------
+        add("porcelain", FilterGroup.BEAUTY,
+            adj(EXPOSURE to 8, BRIGHTNESS to 4, CONTRAST to -6, HIGHLIGHTS to -12, SHADOWS to 14, TEMPERATURE to -2, SATURATION to -6),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 14), Triple(HslBand.RED, HslChannel.SATURATION, -10), Triple(HslBand.ORANGE, HslChannel.SATURATION, -6))),
+            fx(TEXTURE to -30, CLARITY to -15, NOISE_REDUCTION to 15, EffectKind.GLOW to 15))
+        add("rosy-glow", FilterGroup.BEAUTY,
+            adj(EXPOSURE to 5, TEMPERATURE to 4, TINT to 6, VIBRANCE to 8),
+            ColorGrading(
+                hsl = hsl(Triple(HslBand.RED, HslChannel.SATURATION, 10), Triple(HslBand.RED, HslChannel.LUMINANCE, 6), Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 8)),
+                wheels = wheels(highlights = Wheel(350, 12, 4)),
+            ),
+            fx(TEXTURE to -25, CLARITY to -12, EffectKind.GLOW to 18))
+        add("sun-kissed", FilterGroup.BEAUTY,
+            adj(TEMPERATURE to 16, EXPOSURE to 4, CONTRAST to 6, VIBRANCE to 12, SHADOWS to 8),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.SATURATION, 12), Triple(HslBand.ORANGE, HslChannel.LUMINANCE, -4)), wheels = wheels(highlights = Wheel(35, 25, 0))),
+            fx(EffectKind.GLOW to 12, TEXTURE to -10, VIGNETTE to -10))
+        add("glass-skin", FilterGroup.BEAUTY,
+            adj(EXPOSURE to 10, BRIGHTNESS to 6, CONTRAST to -10, HIGHLIGHTS to -8, SHADOWS to 18, TEMPERATURE to -4, SATURATION to -8, WHITES to 8),
+            ColorGrading(curves = master(0 to 30, 1000 to 1000)),
+            fx(TEXTURE to -38, CLARITY to -20, NOISE_REDUCTION to 20, EffectKind.GLOW to 22))
+        add("natural-beauty", FilterGroup.BEAUTY,
+            adj(EXPOSURE to 4, VIBRANCE to 10, SHADOWS to 10, HIGHLIGHTS to -8, CONTRAST to 2, TEMPERATURE to 3),
+            ColorGrading(hsl = hsl(Triple(HslBand.RED, HslChannel.SATURATION, -6), Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 6))),
+            fx(TEXTURE to -15, SHARPNESS to 12, NOISE_REDUCTION to 10))
+        add("peach-blush", FilterGroup.BEAUTY,
+            adj(TEMPERATURE to 10, TINT to 8, EXPOSURE to 6, SATURATION to -4, CONTRAST to -8),
+            ColorGrading(curves = master(0 to 40, 1000 to 985), wheels = wheels(shadows = Wheel(350, 12, 0), highlights = Wheel(18, 22, 6))),
+            fx(TEXTURE to -22, EffectKind.GLOW to 14))
+        add("radiant", FilterGroup.BEAUTY,
+            adj(EXPOSURE to 12, BRIGHTNESS to 6, WHITES to 12, SHADOWS to 15, HIGHLIGHTS to -14, VIBRANCE to 12, CONTRAST to 4),
+            ColorGrading.None,
+            fx(EffectKind.GLOW to 25, TEXTURE to -18, SHARPNESS to 15))
+        add("soft-korea", FilterGroup.BEAUTY,
+            adj(EXPOSURE to 10, TEMPERATURE to -3, TINT to 6, SATURATION to -8, CONTRAST to -12),
+            ColorGrading(curves = master(0 to 50, 1000 to 980), wheels = wheels(highlights = Wheel(335, 14, 6))),
+            fx(EffectKind.GLOW to 16, TEXTURE to -25))
+        add("portrait-pop", FilterGroup.BEAUTY,
+            adj(CONTRAST to 10, VIBRANCE to 14),
+            ColorGrading(hsl = hsl(Triple(HslBand.RED, HslChannel.SATURATION, 15))),
+            fx(CLARITY to 14, SHARPNESS to 28, TEXTURE to -12, VIGNETTE to -14))
+
+        // ---- Objects: make the subject look its best --------------------------------------
+        add("flower-bloom", FilterGroup.OBJECT,
+            adj(VIBRANCE to 28, SATURATION to 10, CONTRAST to 8, EXPOSURE to 4),
+            ColorGrading(hsl = hsl(Triple(HslBand.RED, HslChannel.SATURATION, 14), Triple(HslBand.MAGENTA, HslChannel.SATURATION, 16), Triple(HslBand.PURPLE, HslChannel.SATURATION, 10))),
+            fx(CLARITY to 10, TEXTURE to 12, SHARPNESS to 22, EffectKind.GLOW to 8))
+        add("sweet-dessert", FilterGroup.OBJECT,
+            adj(TEMPERATURE to 8, TINT to 6, EXPOSURE to 8, SATURATION to 12, VIBRANCE to 12, CONTRAST to 4),
+            ColorGrading(hsl = hsl(Triple(HslBand.RED, HslChannel.SATURATION, 12), Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 6))),
+            fx(EffectKind.GLOW to 10, TEXTURE to 14, SHARPNESS to 22))
+        add("fresh-fruit", FilterGroup.OBJECT,
+            adj(SATURATION to 14, VIBRANCE to 22, CONTRAST to 10, EXPOSURE to 5),
+            ColorGrading(hsl = hsl(Triple(HslBand.GREEN, HslChannel.SATURATION, 14), Triple(HslBand.YELLOW, HslChannel.SATURATION, 12), Triple(HslBand.ORANGE, HslChannel.SATURATION, 14), Triple(HslBand.RED, HslChannel.SATURATION, 10))),
+            fx(CLARITY to 14, TEXTURE to 18, SHARPNESS to 25, DEHAZE to 6))
+        add("coffee-cozy", FilterGroup.OBJECT,
+            adj(TEMPERATURE to 20, TINT to 4, CONTRAST to 12, SATURATION to -4, SHADOWS to 6, BLACKS to -6),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.SATURATION, 10)), wheels = wheels(shadows = Wheel(28, 18, -4), highlights = Wheel(40, 22, 0))),
+            fx(GRAIN to 8, VIGNETTE to -22, TEXTURE to 10, CLARITY to 10))
+        add("gem-sparkle", FilterGroup.OBJECT,
+            adj(CONTRAST to 18, WHITES to 10, BLACKS to -10, SATURATION to 10, VIBRANCE to 16),
+            ColorGrading.None,
+            fx(CLARITY to 22, SHARPNESS to 38, TEXTURE to 20, EffectKind.GLOW to 20))
+        add("luxury-gold", FilterGroup.OBJECT,
+            adj(TEMPERATURE to 14, CONTRAST to 16, SATURATION to 4, BLACKS to -14, EXPOSURE to -2),
+            ColorGrading(hsl = hsl(Triple(HslBand.YELLOW, HslChannel.SATURATION, 16), Triple(HslBand.ORANGE, HslChannel.SATURATION, 8), Triple(HslBand.YELLOW, HslChannel.LUMINANCE, 4)), wheels = wheels(shadows = Wheel(30, 15, -6), highlights = Wheel(44, 28, 4))),
+            fx(CLARITY to 16, VIGNETTE to -26, SHARPNESS to 20, EffectKind.GLOW to 8))
+        add("sky-blue", FilterGroup.OBJECT,
+            adj(SATURATION to 6, VIBRANCE to 16, CONTRAST to 10, HIGHLIGHTS to -18, TEMPERATURE to -6),
+            ColorGrading(hsl = hsl(Triple(HslBand.BLUE, HslChannel.SATURATION, 22), Triple(HslBand.BLUE, HslChannel.LUMINANCE, -12), Triple(HslBand.AQUA, HslChannel.SATURATION, 14))),
+            fx(DEHAZE to 22, CLARITY to 14))
+        add("ocean-blue", FilterGroup.OBJECT,
+            adj(TEMPERATURE to -14, SATURATION to 8, VIBRANCE to 18, CONTRAST to 8),
+            ColorGrading(hsl = hsl(Triple(HslBand.AQUA, HslChannel.SATURATION, 24), Triple(HslBand.AQUA, HslChannel.LUMINANCE, 4), Triple(HslBand.BLUE, HslChannel.SATURATION, 14))),
+            fx(DEHAZE to 16, CLARITY to 12, SHARPNESS to 15))
+        add("pet-fur", FilterGroup.OBJECT,
+            adj(EXPOSURE to 6, SHADOWS to 18, HIGHLIGHTS to -12, VIBRANCE to 12, TEMPERATURE to 6, CONTRAST to 4),
+            ColorGrading(hsl = hsl(Triple(HslBand.ORANGE, HslChannel.LUMINANCE, 6))),
+            fx(TEXTURE to 28, CLARITY to 14, SHARPNESS to 30, NOISE_REDUCTION to 8))
+        add("vivid-pop", FilterGroup.OBJECT,
+            adj(SATURATION to 20, VIBRANCE to 26, CONTRAST to 14, EXPOSURE to 3),
+            ColorGrading.None,
+            fx(CLARITY to 12, SHARPNESS to 20))
+        add("crystal-clear", FilterGroup.OBJECT,
+            adj(CONTRAST to 10, WHITES to 8, BLACKS to -6, HIGHLIGHTS to -10, SHADOWS to 12),
+            ColorGrading.None,
+            fx(DEHAZE to 14, CLARITY to 20, TEXTURE to 18, SHARPNESS to 32, NOISE_REDUCTION to 12))
+        add("warm-sparkle", FilterGroup.OBJECT,
+            adj(TEMPERATURE to 22, EXPOSURE to 6, HIGHLIGHTS to -14, SHADOWS to 10, VIBRANCE to 12),
+            ColorGrading(wheels = wheels(highlights = Wheel(40, 30, 4))),
+            fx(EffectKind.GLOW to 24, VIGNETTE to -14))
+        // The edge blur keeps the middle sharp, so the eye goes to the subject.
+        add("subject-spotlight", FilterGroup.OBJECT,
+            adj(VIBRANCE to 10, CONTRAST to 6),
+            ColorGrading.None,
+            fx(EffectKind.BLUR to 35, VIGNETTE to -25, CLARITY to 14, SHARPNESS to 25))
     }
 
     private val byId: Map<String, FilterPreset> = all.associateBy { it.id }

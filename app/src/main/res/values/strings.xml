@@ -309,6 +309,8 @@
     <string name="filter_none">Tanpa filter</string>
     <string name="filter_group_cinematic">Bioskop</string>
     <string name="filter_group_portrait">Potret &amp; Wajah</string>
+    <string name="filter_group_beauty">Kecantikan</string>
+    <string name="filter_group_object">Objek Indah</string>
     <string name="filter_group_vintage">Klasik</string>
     <string name="filter_group_film">Analog</string>
     <string name="filter_group_bw">Monokrom</string>
@@ -373,6 +375,28 @@
     <string name="filter_film_grain">Film Grain</string>
     <string name="filter_vignette_focus">Fokus Vignette</string>
     <string name="filter_crisp_detail">Detail Tajam</string>
+    <string name="filter_porcelain">Kulit Porselen</string>
+    <string name="filter_rosy_glow">Pipi Merona</string>
+    <string name="filter_sun_kissed">Sun-Kissed</string>
+    <string name="filter_glass_skin">Kulit Kaca</string>
+    <string name="filter_natural_beauty">Cantik Alami</string>
+    <string name="filter_peach_blush">Peach Blush</string>
+    <string name="filter_radiant">Bercahaya</string>
+    <string name="filter_soft_korea">Korea Lembut</string>
+    <string name="filter_portrait_pop">Potret Tegas</string>
+    <string name="filter_flower_bloom">Bunga Mekar</string>
+    <string name="filter_sweet_dessert">Dessert Manis</string>
+    <string name="filter_fresh_fruit">Buah Segar</string>
+    <string name="filter_coffee_cozy">Kopi Hangat</string>
+    <string name="filter_gem_sparkle">Kilau Perhiasan</string>
+    <string name="filter_luxury_gold">Emas Mewah</string>
+    <string name="filter_sky_blue">Langit Biru</string>
+    <string name="filter_ocean_blue">Laut Jernih</string>
+    <string name="filter_pet_fur">Bulu Imut</string>
+    <string name="filter_vivid_pop">Warna Menyala</string>
+    <string name="filter_crystal_clear">Kristal Jernih</string>
+    <string name="filter_warm_sparkle">Cahaya Berkilau</string>
+    <string name="filter_subject_spotlight">Sorot Objek</string>
 
     <!-- Stage 5: Retus -->
     <string name="tab_retouch">Retus</string>

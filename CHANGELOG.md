@@ -1,5 +1,12 @@
 # Changelog
 
+## 22 new filters to make the subject look its best
+
+- Two new categories in the Filter tab. **Kecantikan** (9, for faces and skin): Kulit Porselen, Pipi Merona, Sun-Kissed, Kulit Kaca, Cantik Alami, Peach Blush, Bercahaya, Korea Lembut, Potret Tegas. They brighten and even out skin, soften texture and add a light glow, and never add texture or turn the picture dark or colourless.
+- **Objek Indah** (13, for things): Bunga Mekar, Dessert Manis, Buah Segar, Kopi Hangat, Kilau Perhiasan, Emas Mewah, Langit Biru, Laut Jernih, Bulu Imut, Warna Menyala, Kristal Jernih, Cahaya Berkilau and Sorot Objek (blurs the edges so the eye goes to the middle).
+- The filters use the new Glow and Blur tepi effects, so intensity scales them like any other filter. 75 filters in all.
+- New tests check the beauty looks (no texture added, not darker, colour kept, skin tones lifted), that object looks make the subject stand out, and the filters that use the new effects.
+
 ## Filter categories
 
 - The **Filter** tab now has a row of categories like the sections of the Effect tab: Bioskop, Potret & Wajah, Klasik, Analog, Monokrom, Alam, HDR & Detail, Nuansa Hangat, Nuansa Dingin, Matte & Pudar and Profesional. Only the filters of the open category are listed.

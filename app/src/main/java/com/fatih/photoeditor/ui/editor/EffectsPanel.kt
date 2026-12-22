@@ -787,6 +787,8 @@ private fun FilterGroup.label(): String = stringResource(
     when (this) {
         FilterGroup.CINEMATIC -> R.string.filter_group_cinematic
         FilterGroup.PORTRAIT -> R.string.filter_group_portrait
+        FilterGroup.BEAUTY -> R.string.filter_group_beauty
+        FilterGroup.OBJECT -> R.string.filter_group_object
         FilterGroup.VINTAGE -> R.string.filter_group_vintage
         FilterGroup.FILM -> R.string.filter_group_film
         FilterGroup.BLACK_WHITE -> R.string.filter_group_bw
@@ -862,6 +864,28 @@ internal object FilterLabels {
         "film-grain" to R.string.filter_film_grain,
         "vignette-focus" to R.string.filter_vignette_focus,
         "crisp-detail" to R.string.filter_crisp_detail,
+        "porcelain" to R.string.filter_porcelain,
+        "rosy-glow" to R.string.filter_rosy_glow,
+        "sun-kissed" to R.string.filter_sun_kissed,
+        "glass-skin" to R.string.filter_glass_skin,
+        "natural-beauty" to R.string.filter_natural_beauty,
+        "peach-blush" to R.string.filter_peach_blush,
+        "radiant" to R.string.filter_radiant,
+        "soft-korea" to R.string.filter_soft_korea,
+        "portrait-pop" to R.string.filter_portrait_pop,
+        "flower-bloom" to R.string.filter_flower_bloom,
+        "sweet-dessert" to R.string.filter_sweet_dessert,
+        "fresh-fruit" to R.string.filter_fresh_fruit,
+        "coffee-cozy" to R.string.filter_coffee_cozy,
+        "gem-sparkle" to R.string.filter_gem_sparkle,
+        "luxury-gold" to R.string.filter_luxury_gold,
+        "sky-blue" to R.string.filter_sky_blue,
+        "ocean-blue" to R.string.filter_ocean_blue,
+        "pet-fur" to R.string.filter_pet_fur,
+        "vivid-pop" to R.string.filter_vivid_pop,
+        "crystal-clear" to R.string.filter_crystal_clear,
+        "warm-sparkle" to R.string.filter_warm_sparkle,
+        "subject-spotlight" to R.string.filter_subject_spotlight,
     )
 
     fun resFor(id: String): Int? = names[id]
