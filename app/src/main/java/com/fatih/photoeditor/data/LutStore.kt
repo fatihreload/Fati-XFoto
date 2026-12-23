@@ -27,12 +27,22 @@ enum class LutCategory(val label: String) {
     FILM("Film"),
     COLOR("Warna"),
     MONO("B&W"),
+    IPHONE("iPhone"),
+    GCAM("GCam"),
+    SAMSUNG("Samsung"),
     OTHER("Lainnya"),
     ;
 
     companion object {
         /** The group of a built-in look; imported ones start in [OTHER]. */
-        fun of(id: String): LutCategory = when (id) {
+        fun of(id: String): LutCategory = when {
+            id.startsWith("builtin:iphone-") -> IPHONE
+            id.startsWith("builtin:gcam-") -> GCAM
+            id.startsWith("builtin:samsung-") -> SAMSUNG
+            else -> ofBasic(id)
+        }
+
+        private fun ofBasic(id: String): LutCategory = when (id) {
             "builtin:cinematic", "builtin:cool-matte" -> CINEMA
             "builtin:warm-film", "builtin:faded" -> FILM
             "builtin:punchy" -> COLOR

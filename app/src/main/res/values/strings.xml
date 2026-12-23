@@ -741,4 +741,16 @@
     <string name="collage_quality_large">Besar · %1$d px</string>
     <string name="collage_canvas_description">Pratinjau kolase berisi %1$d foto</string>
     <string name="tab_ai">AI Lab</string>
+    <string name="lut_builtin_iphone_vivid">Vivid</string>
+    <string name="lut_builtin_iphone_vivid_warm">Vivid Hangat</string>
+    <string name="lut_builtin_iphone_dramatic">Dramatis</string>
+    <string name="lut_builtin_iphone_silvertone">Silvertone</string>
+    <string name="lut_builtin_gcam_hdr">HDR+</string>
+    <string name="lut_builtin_gcam_natural">Natural</string>
+    <string name="lut_builtin_gcam_night">Night Sight</string>
+    <string name="lut_builtin_gcam_portrait">Potret</string>
+    <string name="lut_builtin_samsung_vivid">Vivid</string>
+    <string name="lut_builtin_samsung_warm">Hangat</string>
+    <string name="lut_builtin_samsung_bright">Cerah</string>
+    <string name="lut_builtin_samsung_cool">Sejuk</string>
 </resources>

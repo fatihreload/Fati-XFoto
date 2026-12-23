@@ -650,6 +650,18 @@ private fun LutInfo.label(): String {
         "builtin:faded" -> stringResource(R.string.lut_builtin_faded)
         "builtin:punchy" -> stringResource(R.string.lut_builtin_punchy)
         "builtin:mono" -> stringResource(R.string.lut_builtin_mono)
+        "builtin:iphone-vivid" -> stringResource(R.string.lut_builtin_iphone_vivid)
+        "builtin:iphone-vivid-warm" -> stringResource(R.string.lut_builtin_iphone_vivid_warm)
+        "builtin:iphone-dramatic" -> stringResource(R.string.lut_builtin_iphone_dramatic)
+        "builtin:iphone-silvertone" -> stringResource(R.string.lut_builtin_iphone_silvertone)
+        "builtin:gcam-hdr" -> stringResource(R.string.lut_builtin_gcam_hdr)
+        "builtin:gcam-natural" -> stringResource(R.string.lut_builtin_gcam_natural)
+        "builtin:gcam-night" -> stringResource(R.string.lut_builtin_gcam_night)
+        "builtin:gcam-portrait" -> stringResource(R.string.lut_builtin_gcam_portrait)
+        "builtin:samsung-vivid" -> stringResource(R.string.lut_builtin_samsung_vivid)
+        "builtin:samsung-warm" -> stringResource(R.string.lut_builtin_samsung_warm)
+        "builtin:samsung-bright" -> stringResource(R.string.lut_builtin_samsung_bright)
+        "builtin:samsung-cool" -> stringResource(R.string.lut_builtin_samsung_cool)
         else -> id.removePrefix("builtin:")
     }
 }
