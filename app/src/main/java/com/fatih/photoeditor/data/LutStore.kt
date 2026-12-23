@@ -15,7 +15,32 @@ import java.io.IOException
 import java.security.MessageDigest
 
 /** A look-up table the user can pick: either shipped with the app or imported from a file. */
-data class LutInfo(val id: String, val name: String, val builtIn: Boolean)
+data class LutInfo(
+    val id: String,
+    val name: String,
+    val builtIn: Boolean,
+    val category: LutCategory = LutCategory.of(id),
+)
+
+enum class LutCategory(val label: String) {
+    CINEMA("Cinema"),
+    FILM("Film"),
+    COLOR("Warna"),
+    MONO("B&W"),
+    OTHER("Lainnya"),
+    ;
+
+    companion object {
+        /** The group of a built-in look; imported ones start in [OTHER]. */
+        fun of(id: String): LutCategory = when (id) {
+            "builtin:cinematic", "builtin:cool-matte" -> CINEMA
+            "builtin:warm-film", "builtin:faded" -> FILM
+            "builtin:punchy" -> COLOR
+            "builtin:mono" -> MONO
+            else -> OTHER
+        }
+    }
+}
 
 sealed interface LutImportResult {
     data class Imported(val info: LutInfo) : LutImportResult
@@ -38,6 +63,12 @@ class LutStore(private val context: Context) {
 
     private val directory = File(context.filesDir, "luts")
     private val names = context.getSharedPreferences("lut_names", Context.MODE_PRIVATE)
+    private val categories = context.getSharedPreferences("lut_categories", Context.MODE_PRIVATE)
+
+    fun setCategory(id: String, category: LutCategory) {
+        if (BuiltInLuts.isBuiltIn(id) || !names.contains(id)) return
+        categories.edit().putString(id, category.name).apply()
+    }
 
     /** Parsing a big table takes a moment, so the last few are kept. */
     private val cache = object : LinkedHashMap<String, Lut3D>(4, 0.75f, true) {
@@ -49,7 +80,10 @@ class LutStore(private val context: Context) {
     fun imported(): List<LutInfo> =
         names.all.keys
             .filter { file(it).isFile }
-            .map { LutInfo(it, names.getString(it, null) ?: it, builtIn = false) }
+            .map { id ->
+                val saved = LutCategory.entries.firstOrNull { it.name == categories.getString(id, null) }
+                LutInfo(id, names.getString(id, null) ?: id, builtIn = false, category = saved ?: LutCategory.OTHER)
+            }
             .sortedBy { it.name.lowercase() }
 
     /** The table for [id], or null when it is unknown, deleted or damaged. */
@@ -111,6 +145,7 @@ class LutStore(private val context: Context) {
         if (BuiltInLuts.isBuiltIn(id) || !LutSelectionIds.isSafe(id)) return
         file(id).delete()
         names.edit().remove(id).apply()
+        categories.edit().remove(id).apply()
         synchronized(cache) { cache.remove(id) }
     }
 

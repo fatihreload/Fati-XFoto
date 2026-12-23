@@ -20,6 +20,7 @@ import com.fatih.photoeditor.domain.editor.EditorDocument
 import com.fatih.photoeditor.domain.export.ExportSettings
 import com.fatih.photoeditor.data.LutImportResult
 import com.fatih.photoeditor.data.LutInfo
+import com.fatih.photoeditor.data.LutCategory
 import com.fatih.photoeditor.data.LutStore
 import com.fatih.photoeditor.domain.adjust.RenderSpec
 import com.fatih.photoeditor.domain.lut.BuiltInLuts
@@ -870,6 +871,11 @@ class EditorViewModel(
         val grading = ready?.document?.effectiveGrading
         if (grading?.lut?.id == id) onAction(EditAction.SetGrading(grading.copy(lut = null)))
         luts.remove(id)
+        _lutList.value = lutChoices()
+    }
+
+    fun setLutCategory(id: String, category: LutCategory) {
+        luts.setCategory(id, category)
         _lutList.value = lutChoices()
     }
 

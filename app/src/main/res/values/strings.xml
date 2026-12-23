@@ -146,7 +146,7 @@
     <string name="balance_preserve">Jaga kecerahan</string>
 
     <string name="lut_none">Tanpa LUT</string>
-    <string name="lut_import">Impor .cube</string>
+    <string name="lut_import">Impor</string>
     <string name="lut_strength">Intensitas</string>
     <string name="lut_remove">Hapus LUT ini</string>
     <string name="lut_missing">LUT pada edit ini tidak ditemukan, jadi dilewati. Pilih LUT lain atau impor ulang.</string>

@@ -128,6 +128,7 @@ fun EditorScreen(
             // A table that was just imported is applied at once; the person asked for it.
             onImport = { uri -> viewModel.importLut(uri) { info -> viewModel.selectLut(info.id) } },
             onRemove = viewModel::removeLut,
+            onCategory = viewModel::setLutCategory,
             onDismissMessage = viewModel::dismissLutMessage,
         )
     }

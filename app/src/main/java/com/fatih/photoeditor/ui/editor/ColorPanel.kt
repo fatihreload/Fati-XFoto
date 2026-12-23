@@ -1,5 +1,11 @@
 package com.fatih.photoeditor.ui.editor
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.fatih.photoeditor.data.LutCategory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,6 +114,7 @@ class LutController(
     val onImport: (Uri) -> Unit = {},
     val onRemove: (String) -> Unit = {},
     val onDismissMessage: () -> Unit = {},
+    val onCategory: (String, LutCategory) -> Unit = { _, _ -> },
 ) {
     companion object {
         val None = LutController()
@@ -370,17 +377,62 @@ private fun LutSection(grading: ColorGrading, luts: LutController, onAction: (Ed
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) luts.onImport(uri)
     }
-    val items: List<LutInfo?> = listOf<LutInfo?>(null) + luts.choices
-    ChipRowBy(
-        items = items,
-        // A look the edit still names but that is gone from the list leaves every chip off.
-        isSelected = { it?.id == chosen?.id },
-        label = { it?.label() ?: stringResource(R.string.lut_none) },
-        onSelect = { info ->
-            val next = info?.let { LutSelection(it.id, chosen?.strength ?: LutSelection.DEFAULT_STRENGTH) }
-            onAction(EditAction.SetGrading(grading.copy(lut = next)))
-        },
+    // Null shows every category.
+    var category by rememberSaveable { mutableStateOf<LutCategory?>(null) }
+    val shown = luts.choices.filter { category == null || it.category == category }
+    fun choose(info: LutInfo?) {
+        val next = info?.let { LutSelection(it.id, chosen?.strength ?: LutSelection.DEFAULT_STRENGTH) }
+        onAction(EditAction.SetGrading(grading.copy(lut = next)))
+    }
+
+    ChipRow(
+        items = listOf<LutCategory?>(null) + LutCategory.entries,
+        selected = category,
+        label = { it?.label ?: "Semua" },
+        onSelect = { category = it },
     )
+    Spacer(Modifier.height(8.dp))
+
+    // Import and "no LUT" stay put; only the looks scroll.
+    val fixed: @Composable () -> Unit = {
+        Button(
+            onClick = {
+                category = null
+                picker.launch(arrayOf("*/*"))
+            },
+            contentPadding = PaddingValues(horizontal = 14.dp),
+        ) { Text(stringResource(R.string.lut_import)) }
+        Pill(text = stringResource(R.string.lut_none), selected = chosen == null, onClick = { choose(null) })
+    }
+    val looks: @Composable (Modifier) -> Unit = { modifier ->
+        LazyRow(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 16.dp),
+        ) {
+            items(shown, key = { it.id }) { info ->
+                Pill(text = info.label(), selected = info.id == chosen?.id, onClick = { choose(info) })
+            }
+        }
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // The landscape side panel is too narrow for all three side by side.
+        if (maxWidth < 320.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { fixed() }
+                looks(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 16.dp),
+            ) {
+                fixed()
+                looks(Modifier.weight(1f))
+            }
+        }
+    }
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         if (chosen != null) {
             GradeSlider(
@@ -395,16 +447,22 @@ private fun LutSection(grading: ColorGrading, luts: LutController, onAction: (Ed
                 onFinish = { onAction(EditAction.GradeCommit) },
             )
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(vertical = 4.dp),
-        ) {
-            Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.lut_import)) }
-            val imported = luts.choices.firstOrNull { it.id == chosen?.id && !it.builtIn }
-            if (imported != null) {
-                TextButton(onClick = { luts.onRemove(imported.id) }) { Text(stringResource(R.string.lut_remove)) }
+        val imported = luts.choices.firstOrNull { it.id == chosen?.id && !it.builtIn }
+        if (imported != null) {
+            Hint("Kategori LUT ini")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                items(LutCategory.entries) { entry ->
+                    Pill(
+                        text = entry.label,
+                        selected = entry == imported.category,
+                        onClick = {
+                            category = null
+                            luts.onCategory(imported.id, entry)
+                        },
+                    )
+                }
             }
+            TextButton(onClick = { luts.onRemove(imported.id) }) { Text(stringResource(R.string.lut_remove)) }
         }
         luts.message?.let { message ->
             Row(verticalAlignment = Alignment.CenterVertically) {

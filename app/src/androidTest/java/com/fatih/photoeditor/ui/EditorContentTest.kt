@@ -396,7 +396,7 @@ class EditorContentTest {
 
         rule.onNodeWithText("LUT").performClick()
         rule.onNodeWithText("Tanpa LUT").assertExists()
-        rule.onNodeWithText("Impor .cube").assertIsEnabled()
+        rule.onNodeWithText("Impor").assertIsEnabled()
 
         rule.onNodeWithText("HSL").performClick()
         rule.onNodeWithContentDescription("Merah, Hue").assertExists()
