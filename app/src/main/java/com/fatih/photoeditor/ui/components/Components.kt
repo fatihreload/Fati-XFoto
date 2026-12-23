@@ -1,5 +1,6 @@
 package com.fatih.photoeditor.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,7 @@ fun ToolButton(
 ) {
     Column(
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
+            .liquidGlass(MaterialTheme.shapes.large, strength = 0.05f)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -74,8 +75,11 @@ fun Pill(
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .clip(CircleShape)
-            .background(if (selected) colors.primary else colors.background)
+            .liquidGlass(
+                CircleShape,
+                tint = if (selected) colors.primary else Color.White,
+                strength = if (selected) 0.88f else 0.08f,
+            )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 18.dp, vertical = 10.dp),

@@ -1,5 +1,6 @@
 package com.fatih.photoeditor.ui.editor
 
+import com.fatih.photoeditor.ui.components.liquidGlass
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.fatih.photoeditor.ui.components.GlassButton as Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -205,7 +206,7 @@ private val MIN_TAB_WIDTH = 56.dp
 @Composable
 fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val fits = maxWidth - 16.dp >= MIN_TAB_WIDTH * tabSpecs.size
+        val fits = maxWidth - 24.dp >= MIN_TAB_WIDTH * tabSpecs.size
         val scroll = rememberScrollState()
         val tabPx = with(LocalDensity.current) { MIN_TAB_WIDTH.toPx() }
         // A tab chosen before a turn of the screen may sit out of sight; bring it back.
@@ -216,7 +217,9 @@ fun EditorTabs(selected: EditorTab, onSelect: (EditorTab) -> Unit, modifier: Mod
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (fits) Modifier else Modifier.horizontalScroll(scroll))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .liquidGlass(MaterialTheme.shapes.extraLarge, strength = 0.06f)
+                .padding(4.dp),
         ) {
             for (spec in tabSpecs) {
                 TabButton(
@@ -247,6 +250,7 @@ private fun TabButton(
     // Icon above the label, so seven tabs stay narrow; the row scrolls where they still do not fit.
     Column(
         modifier = modifier
+            .then(if (selected) Modifier.liquidGlass(MaterialTheme.shapes.large, strength = 0.14f) else Modifier)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

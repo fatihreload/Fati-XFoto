@@ -1,5 +1,6 @@
 package com.fatih.photoeditor.ui.gallery
 
+import com.fatih.photoeditor.ui.components.liquidBackdrop
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -27,7 +28,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.fatih.photoeditor.ui.components.GlassButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -105,7 +106,7 @@ fun GalleryScreen(
     val openAlbum = ready?.albums?.firstOrNull { it.id == albumId }
     val unnamed = stringResource(R.string.gallery_unnamed_album)
 
-    Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+    Column(modifier = Modifier.fillMaxSize().liquidBackdrop().safeDrawingPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

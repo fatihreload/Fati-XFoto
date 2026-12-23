@@ -1,5 +1,6 @@
 package com.fatih.photoeditor.ui.editor
 
+import com.fatih.photoeditor.ui.components.liquidGlass
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +19,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.fatih.photoeditor.ui.components.GlassAlertDialog as AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -122,7 +123,7 @@ internal fun ElementThumb(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.PanelRaised)
+            .background(Color.White.copy(alpha = 0.1f))
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) AppColors.Lime else AppColors.Outline,
@@ -153,8 +154,11 @@ internal fun FontChip(label: String, font: DesignFont, selected: Boolean, onClic
     val family = remember(font) { FontFamily(Typefaces.of(font, bold = false, italic = false)) }
     Box(
         modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background)
+            .liquidGlass(
+                CircleShape,
+                tint = if (selected) MaterialTheme.colorScheme.primary else Color.White,
+                strength = if (selected) 0.88f else 0.08f,
+            )
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { this.selected = selected }
             .heightIn(min = 40.dp)

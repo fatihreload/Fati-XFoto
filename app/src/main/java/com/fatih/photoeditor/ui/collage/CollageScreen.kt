@@ -1,5 +1,8 @@
 package com.fatih.photoeditor.ui.collage
 
+import androidx.compose.ui.graphics.Color
+import com.fatih.photoeditor.ui.components.liquidGlass
+import com.fatih.photoeditor.ui.components.liquidBackdrop
 import android.Manifest
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,12 +33,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.fatih.photoeditor.ui.components.GlassAlertDialog as AlertDialog
+import com.fatih.photoeditor.ui.components.GlassButton as Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.fatih.photoeditor.ui.components.GlassOutlinedButton as OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -201,7 +204,7 @@ private fun CollageContent(
     onSave: () -> Unit,
 ) {
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(AppColors.Background).safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize().liquidBackdrop().safeDrawingPadding(),
     ) {
         val screenHeight = maxHeight
         val landscape = maxWidth > screenHeight
@@ -216,7 +219,7 @@ private fun CollageContent(
                     TopBar(state, onBack, onSave)
                     CanvasArea(state, viewModel, Modifier.weight(1f).fillMaxWidth())
                 }
-                Box(modifier = Modifier.width(320.dp).fillMaxHeight().background(AppColors.Panel)) {
+                Box(modifier = Modifier.width(320.dp).fillMaxHeight().liquidGlass(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))) {
                     Panel(state, viewModel, onAdd, Modifier.fillMaxSize())
                 }
             }
@@ -227,8 +230,7 @@ private fun CollageContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                        .background(AppColors.Panel),
+                        .liquidGlass(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
                 ) {
                     Panel(state, viewModel, onAdd, Modifier.heightIn(max = (screenHeight * 0.45f).coerceAtLeast(220.dp)))
                 }
@@ -448,7 +450,7 @@ private fun LayoutThumb(layout: CollageLayout, number: Int, selected: Boolean, o
         modifier = Modifier
             .size(52.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(AppColors.PanelRaised)
+            .background(Color.White.copy(alpha = 0.1f))
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = if (selected) AppColors.Lime else AppColors.Outline,

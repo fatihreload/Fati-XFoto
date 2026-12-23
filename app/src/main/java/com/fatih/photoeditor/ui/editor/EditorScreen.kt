@@ -1,5 +1,7 @@
 package com.fatih.photoeditor.ui.editor
 
+import com.fatih.photoeditor.ui.components.liquidGlass
+import com.fatih.photoeditor.ui.components.liquidBackdrop
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,8 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.fatih.photoeditor.ui.components.GlassAlertDialog as AlertDialog
+import com.fatih.photoeditor.ui.components.GlassButton as Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -197,7 +199,7 @@ fun EditorContent(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(AppColors.Background)
+            .liquidBackdrop()
             .safeDrawingPadding(),
     ) {
         val landscape = maxWidth > maxHeight
@@ -319,7 +321,7 @@ private fun ReadyEditor(
                 modifier = Modifier
                     .width(260.dp)
                     .fillMaxHeight()
-                    .background(AppColors.Panel),
+                    .liquidGlass(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp)),
             ) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Controls(
@@ -346,8 +348,7 @@ private fun ReadyEditor(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .background(AppColors.Panel),
+                    .liquidGlass(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
             ) {
                 Controls(
                     state, tab, kind, { kindIndex = it.ordinal }, colorSelection, luts,
@@ -391,7 +392,8 @@ private fun TopBar(
 ) {
     val document = state.document
     Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
+            .liquidGlass(androidx.compose.foundation.shape.CircleShape).height(52.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

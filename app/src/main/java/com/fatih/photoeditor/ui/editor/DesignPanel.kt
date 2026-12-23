@@ -1,5 +1,6 @@
 package com.fatih.photoeditor.ui.editor
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,9 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.fatih.photoeditor.ui.components.GlassButton as Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.fatih.photoeditor.ui.components.GlassOutlinedButton as OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1005,7 +1006,7 @@ private fun PositionGrid(selected: WatermarkPosition, onPick: (WatermarkPosition
         modifier = Modifier
             .padding(vertical = 6.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(AppColors.PanelRaised)
+            .background(Color.White.copy(alpha = 0.1f))
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

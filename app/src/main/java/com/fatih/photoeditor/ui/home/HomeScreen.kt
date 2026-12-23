@@ -1,5 +1,7 @@
 package com.fatih.photoeditor.ui.home
 
+import com.fatih.photoeditor.ui.components.liquidGlass
+import com.fatih.photoeditor.ui.components.liquidBackdrop
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -71,7 +73,7 @@ fun HomeScreen(
     }
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+        modifier = Modifier.fillMaxSize().liquidBackdrop().safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         val wide = maxWidth >= 600.dp
@@ -131,8 +133,7 @@ private fun Header() {
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .clip(MaterialTheme.shapes.large)
-                .background(AppColors.Panel),
+                .liquidGlass(MaterialTheme.shapes.large),
             contentAlignment = Alignment.Center,
         ) {
             // The adaptive layer has generous margins, so draw it larger than the tile.
@@ -182,7 +183,7 @@ private fun GalleryCard(onClick: () -> Unit, modifier: Modifier) {
         icon = R.drawable.ic_gallery,
         title = stringResource(R.string.home_browse_gallery),
         hint = stringResource(R.string.home_browse_gallery_hint),
-        container = AppColors.Panel,
+        container = Color.White,
         content = AppColors.TextPrimary,
         onClick = onClick,
         modifier = modifier,
@@ -195,7 +196,7 @@ private fun CollageCard(onClick: () -> Unit, modifier: Modifier) {
         icon = R.drawable.ic_collage,
         title = stringResource(R.string.home_collage),
         hint = stringResource(R.string.home_collage_hint),
-        container = AppColors.Panel,
+        container = Color.White,
         content = AppColors.TextPrimary,
         onClick = onClick,
         modifier = modifier,
@@ -214,8 +215,11 @@ private fun ActionCard(
 ) {
     Row(
         modifier = modifier
-            .clip(MaterialTheme.shapes.extraLarge)
-            .background(container)
+            .liquidGlass(
+                MaterialTheme.shapes.extraLarge,
+                tint = container,
+                strength = if (container == AppColors.Lime) 0.88f else 0.08f,
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(22.dp),
         verticalAlignment = Alignment.CenterVertically,
