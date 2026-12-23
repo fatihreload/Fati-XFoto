@@ -1,5 +1,10 @@
 # Changelog
 
+## LUT gaya iPhone, GCam, dan Samsung
+
+- 12 LUT baru di Warna > LUT, dalam tiga kategori baru (4 per kategori): **iPhone**, **GCam**, **Samsung**.
+- Ini tiruan gaya warna buatan sendiri, bukan profil warna resmi pabrikan.
+
 ## Stronger noise removal
 
 - New **Hilangkan noise** button in the Adjust tab: one tap turns it on (strength 60), another turns it off. The slider with the same name (was "Noise reduction") is still under Effect > Detail.
