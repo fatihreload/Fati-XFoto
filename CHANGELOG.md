@@ -1,5 +1,9 @@
 # Changelog
 
+## 24 LUT tambahan
+
+- Masing-masing 6 LUT baru di kategori **Cinema**, **Film**, **Warna**, dan **B&W**.
+
 ## LUT gaya iPhone, GCam, dan Samsung
 
 - 12 LUT baru di Warna > LUT, dalam tiga kategori baru (4 per kategori): **iPhone**, **GCam**, **Samsung**.

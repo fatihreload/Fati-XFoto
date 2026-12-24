@@ -43,10 +43,10 @@ enum class LutCategory(val label: String) {
         }
 
         private fun ofBasic(id: String): LutCategory = when (id) {
-            "builtin:cinematic", "builtin:cool-matte" -> CINEMA
-            "builtin:warm-film", "builtin:faded" -> FILM
-            "builtin:punchy" -> COLOR
-            "builtin:mono" -> MONO
+            "builtin:cinematic", "builtin:cool-matte", "builtin:teal-orange", "builtin:blockbuster", "builtin:noir-blue", "builtin:golden", "builtin:matrix", "builtin:bleach" -> CINEMA
+            "builtin:warm-film", "builtin:faded", "builtin:portra", "builtin:gold200", "builtin:superia", "builtin:chrome", "builtin:cine800", "builtin:vintage70" -> FILM
+            "builtin:punchy", "builtin:vibrant", "builtin:pastel", "builtin:sunset", "builtin:ocean", "builtin:forest", "builtin:sakura" -> COLOR
+            "builtin:mono", "builtin:mono-contrast", "builtin:mono-soft", "builtin:mono-red", "builtin:mono-green", "builtin:sepia", "builtin:selenium" -> MONO
             else -> OTHER
         }
     }
